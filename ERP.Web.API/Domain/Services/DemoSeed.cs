@@ -41,6 +41,12 @@ public static class DemoSeed
 
         var now = DateTime.Now;
 
+        // Transactions must be dated on/after DATA_START_DATE and opening stock before it. Start two months back
+        // so the demo always shows about three months of history.
+        var dataStart = await db.SystemParameters.SingleAsync(x => x.Code == "DATA_START_DATE");
+        dataStart.Value = new DateTime(now.Year, now.Month, 1).AddMonths(-2).ToString("yyyy-MM-dd");
+        await db.SaveChangesAsync();
+
         if (!await db.Roles.AnyAsync(x => x.Id == RoleId))
         {
             await db.AddSeedDataAsync("SystemManagement", "Role", "Int32", new List<Role>
