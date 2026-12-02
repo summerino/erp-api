@@ -15,8 +15,8 @@ public static class DemoSeed
     private const int RoleId = 2;
     private const int UserId = 2; // login looks up the Employee whose Id equals the tenant user's Id
 
-    // Delete, Void, Close, Change Date, Unlock. Everything else stays open so visitors can try the workflows.
-    private static readonly int[] DeniedActionIds = { 3, 4, 7, 8, 46 };
+    // Delete, Void, Close, Change Date, Unlock, and Print (Bold Reports needs a licence the demo does not have).
+    private static readonly int[] DeniedActionIds = { 3, 4, 7, 8, 41, 46 };
 
     public static async Task RunAsync(CatalogContext catalogCtx, IClaimService claim, string username, string password)
     {
