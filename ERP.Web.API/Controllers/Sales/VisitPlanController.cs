@@ -68,7 +68,7 @@ public class VisitPlanController : ControllerBase
     public IActionResult OnPost(VisitPlanRequest data)
     {
         data.Mark = "A";
-        data.CreatedBy = 1;
+        data.CreatedBy = _claim.UserId;
         data.CreatedDate = DateTime.Now;
         data.UpdatedBy = data.CreatedBy;
         data.UpdatedDate = data.CreatedDate;
@@ -81,7 +81,7 @@ public class VisitPlanController : ControllerBase
     [HttpPut("{code}")]
     public IActionResult OnPut(string code, VisitPlanRequest data)
     {
-        data.UpdatedBy = 1;
+        data.UpdatedBy = _claim.UserId;
         data.UpdatedDate = DateTime.Now;
 
         var result = _visitPlan.Update(data);
