@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using ERP.Common;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.General;
@@ -29,12 +30,12 @@ public class ActiveTransactionService : IActiveTransactionService
         var query = @$"
                 SELECT CONVERT(varchar, COUNT(1)) AS Value
                 FROM {tableName}
-                WHERE Code='{code}'
+                WHERE Code=@code
                 AND ViewedBy <> '{userId}'
                 AND ViewedDate IS NOT NULL
-                AND DATEDIFF(MINUTE, ViewedDate, dbo.udf_current_local_time()) < {timeout}";
+                AND DATEDIFF(MINUTE, ViewedDate, dbo.udf_current_local_time()) < @timeout";
 
-        return Convert.ToInt16(_tenantCtx.NewCodes.FromSqlRaw(query).SingleOrDefault()?.Value ?? "0") < 1;
+        return Convert.ToInt16(_tenantCtx.NewCodes.FromSqlRaw(query, new SqlParameter("@code", code ?? ""), new SqlParameter("@timeout", timeout)).SingleOrDefault()?.Value ?? "0") < 1;
     }
 
     public SaveResult LockedTransaction(ActiveTransactionRequest data, int userId)
@@ -43,10 +44,10 @@ public class ActiveTransactionService : IActiveTransactionService
 
         if (SeenByOthers(data.Src.ToUpper(), data.Code, userId))
         {
-            var query = GenerateQuery(data.Src.ToUpper(), data.Code, userId, "dbo.udf_current_local_time()");
+            var query = GenerateQuery(data.Src.ToUpper(), "@code", userId, "dbo.udf_current_local_time()");
             try
             {
-                _tenantCtx.Database.ExecuteSqlRaw(query);
+                _tenantCtx.Database.ExecuteSqlRaw(query, new SqlParameter("@code", data.Code ?? ""));
             }
             catch (Exception ex) 
             {
@@ -69,10 +70,10 @@ public class ActiveTransactionService : IActiveTransactionService
     {
         var result = new SaveResult(false);
 
-        var query = GenerateQuery(data.Src.ToUpper(), data.Code, null, "NULL", userId);
+        var query = GenerateQuery(data.Src.ToUpper(), "@code", null, "NULL", userId);
         try
         {
-            _tenantCtx.Database.ExecuteSqlRaw(query);
+            _tenantCtx.Database.ExecuteSqlRaw(query, new SqlParameter("@code", data.Code ?? ""));
         }
         catch (Exception ex)
         {
@@ -84,7 +85,7 @@ public class ActiveTransactionService : IActiveTransactionService
         return result;
     }
         
-    private string GenerateQuery(string src, string code, int? viewedUser, string date, int? releasedUser = null)
+    private string GenerateQuery(string src, string codeParam, int? viewedUser, string date, int? releasedUser = null)
     {
         var map = new MapApproval();
         var tableName = map.Approvals.SingleOrDefault(x => x.Src == src)?.TableName ?? "";
@@ -92,7 +93,7 @@ public class ActiveTransactionService : IActiveTransactionService
         var wh = "";
         if (releasedUser.HasValue) wh = $"AND ViewedBy={releasedUser}";
 
-        return $"UPDATE {tableName} SET ViewedBy={(viewedUser.HasValue ? viewedUser.ToString() : "NULL")}, ViewedDate={date} WHERE Code='{code}' {wh}";
+        return $"UPDATE {tableName} SET ViewedBy={(viewedUser.HasValue ? viewedUser.ToString() : "NULL")}, ViewedDate={date} WHERE Code={codeParam} {wh}";
     }
 
     public DataSourceResult GetData(int skip, int take, IEnumerable<Filter> filters, IEnumerable<Sort> sorts, string search)
@@ -203,12 +204,12 @@ public class ActiveTransactionService : IActiveTransactionService
                 LEFT JOIN SystemManagement.[User] u ON u.Id = t.ViewedBy
                 WHERE t.ViewedBy IS NOT NULL
                 AND t.ViewedDate IS NOT NULL
-                AND DATEDIFF(MINUTE, t.ViewedDate, dbo.udf_current_local_time()) < {timeout}" + extraFilter;
+                AND DATEDIFF(MINUTE, t.ViewedDate, dbo.udf_current_local_time()) < @timeout" + extraFilter;
 
             listQuery.Add(query);
         }
         var querys = string.Join(" UNION ", listQuery);
-        var data = _tenantCtx.ActiveTransactionGetDataRequests.FromSqlRaw(querys).AsQueryable();
+        var data = _tenantCtx.ActiveTransactionGetDataRequests.FromSqlRaw(querys, new SqlParameter("@timeout", timeout)).AsQueryable();
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -225,14 +226,16 @@ public class ActiveTransactionService : IActiveTransactionService
         try
         {
             List<string> listQuery = new();
+            List<SqlParameter> parameters = new();
 
-            foreach (var item in data)
+            for (var i = 0; i < data.Count; i++)
             {
-                listQuery.Add(GenerateQuery(item.Src.ToUpper(), item.Code, null, "NULL"));
+                listQuery.Add(GenerateQuery(data[i].Src.ToUpper(), $"@code{i}", null, "NULL"));
+                parameters.Add(new SqlParameter($"@code{i}", data[i].Code ?? ""));
             }
 
             var query = string.Join(";", listQuery);
-            _tenantCtx.Database.ExecuteSqlRaw(query);
+            _tenantCtx.Database.ExecuteSqlRaw(query, parameters);
         }
         catch (Exception ex)
         {

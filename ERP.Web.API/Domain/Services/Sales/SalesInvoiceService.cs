@@ -1,4 +1,5 @@
 ﻿using System.Linq.Dynamic.Core;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ERP.Common;
 using ERP.Common.Extensions;
@@ -237,10 +238,12 @@ public class SalesInvoiceService : GeneralService<SalesInvoiceHeader>, ISalesInv
             }
 
             // Update sales delivery to invoiced
+            var doCodes = data.Details.Select(x => x.DoCode ?? "").DefaultIfEmpty("").ToList();
             Db.Database.ExecuteSqlRaw(
                 $@"UPDATE Sales.SalesDeliveryHeader
                     SET Mark='INV'
-                    WHERE Code IN ('{string.Join("','", data.Details.Select(x => x.DoCode.Replace("'", "''")))}')");
+                    WHERE Code IN ({string.Join(",", doCodes.Select((_, i) => $"@doCode{i}"))})",
+                doCodes.Select((c, i) => new SqlParameter($"@doCode{i}", c)).ToArray());
 
             // Update sales order to closed if all sales delivery are invoiced
             //if (
@@ -440,10 +443,12 @@ public class SalesInvoiceService : GeneralService<SalesInvoiceHeader>, ISalesInv
             }
 
             // Update sales delivery to invoiced
+            var doCodes = data.Details.Select(x => x.DoCode ?? "").DefaultIfEmpty("").ToList();
             Db.Database.ExecuteSqlRaw(
                 $@"UPDATE Sales.SalesDeliveryHeader
                     SET Mark='INV'
-                    WHERE Code IN ('{string.Join("','", data.Details.Select(x => x.DoCode.Replace("'", "''")))}')");
+                    WHERE Code IN ({string.Join(",", doCodes.Select((_, i) => $"@doCode{i}"))})",
+                doCodes.Select((c, i) => new SqlParameter($"@doCode{i}", c)).ToArray());
 
             // Check all sales delivery are invoiced
             //if (
@@ -656,13 +661,13 @@ public class SalesInvoiceService : GeneralService<SalesInvoiceHeader>, ISalesInv
     private void RestoreCreditUsed(string transCode, string custCode)
     {
         var prevAmount = Db.SalesInvoiceHeaders.AsNoTracking().FirstOrDefault(x => x.Code.Equals(transCode))?.Total;
-        string query = $"update General.Customer set CreditUsed= (CreditUsed + {prevAmount}) where code = '{custCode}'";
-        Db.Database.ExecuteSqlRaw(query);
+        string query = $"update General.Customer set CreditUsed= (CreditUsed + {prevAmount}) where code = @custCode";
+        Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     private void UpdateCreditUsed(string custCode, decimal total)
     {
-        string query = $"update General.Customer set CreditUsed= (CreditUsed - {total}) where code = '{custCode}'";
-        Db.Database.ExecuteSqlRaw(query);
+        string query = $"update General.Customer set CreditUsed= (CreditUsed - {total}) where code = @custCode";
+        Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     #endregion
 

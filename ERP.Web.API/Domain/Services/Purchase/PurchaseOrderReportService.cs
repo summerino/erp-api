@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Purchase;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Purchase;
@@ -26,8 +27,8 @@ public class PurchaseOrderReportService : IPurchaseOrderReportService
 	                            WHEN 'CLS' THEN 'Ditutup' END AS [Status]
                             FROM Purchasing.vwPurchaseOrderHeader po
                             LEFT JOIN Purchasing.vwPurchaseOrderDetail po_d ON po.Code = po_d.Code" +
-                                                (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE po.Mark != 'V'" : $" WHERE po.Mark = '{status.Replace("'", "''")}'") +
-                                                " GROUP BY po.[Date], po.Code, po.SupCode, po.SupName, po.SubTotal, po.DPP, po.TaxAmount, po.ExemptTaxAmount, po.Total, po.Mark").ToList();
+                                                (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE po.Mark != 'V'" : " WHERE po.Mark = @status") +
+                                                " GROUP BY po.[Date], po.Code, po.SupCode, po.SupName, po.SubTotal, po.DPP, po.TaxAmount, po.ExemptTaxAmount, po.Total, po.Mark", new SqlParameter("@status", status ?? "")).ToList();
 
         var poDetailData = _db.ReportByDetailPOs.FromSqlRaw(@"SELECT po.[Date], po.Code, po.SupCode, po.SupName,
                             im.Initial AS ItemInitial, im.[Name] AS ItemName, po_d.Qty,

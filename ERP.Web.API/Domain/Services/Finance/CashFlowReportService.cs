@@ -1,6 +1,7 @@
 ﻿using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Finance;
 using ERP.Entity.Finance;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Finance;
@@ -57,8 +58,9 @@ public class CashFlowReportService : ICashFlowReportService
             }
         }
 
-        string sql = GetSource(null, dateFrom ?? "1900/01/01",
-            dateTo ?? DateTime.Now.AddYears(10).ToString("yyyy/MM/dd"));
+        dateFrom ??= "1900/01/01";
+        dateTo ??= DateTime.Now.AddYears(10).ToString("yyyy/MM/dd");
+        string sql = GetSource(null, dateFrom, dateTo);
 
         if (type == 1)
         {
@@ -102,13 +104,14 @@ public class CashFlowReportService : ICashFlowReportService
                 DROP TABLE #TmpCbResult";
         }
 
-        return _ctx.CashFlowReportAlls.FromSqlRaw(sql).ToList();
+        return _ctx.CashFlowReportAlls.FromSqlRaw(sql, SourceParams(null, dateFrom, dateTo)).ToList();
     }
 
     public IEnumerable<CashFlowReportByCOA> GetDataCOA(int type, string coa, string dateFrom, string dateTo)
     {
-        string sql = GetSource(coa, dateFrom ?? "1900/01/01", 
-            dateTo ?? DateTime.Now.AddYears(10).ToString("yyyy/MM/dd"));
+        dateFrom ??= "1900/01/01";
+        dateTo ??= DateTime.Now.AddYears(10).ToString("yyyy/MM/dd");
+        string sql = GetSource(coa, dateFrom, dateTo);
 
         if (type == 1)
         {
@@ -142,8 +145,12 @@ public class CashFlowReportService : ICashFlowReportService
                 DROP TABLE #TmpCbResult";
         }
 
-        return _ctx.CashFlowReportByCOAs.FromSqlRaw(sql).ToList();
+        return _ctx.CashFlowReportByCOAs.FromSqlRaw(sql, SourceParams(coa, dateFrom, dateTo)).ToList();
     }
+
+    // fresh instances per command; matches the @coaCode/@dateFrom/@dateTo placeholders GetSource emits
+    private static SqlParameter[] SourceParams(string coaCode, string dateFrom, string dateTo) =>
+        [new("@coaCode", coaCode ?? ""), new("@dateFrom", dateFrom ?? ""), new("@dateTo", dateTo ?? "")];
 
     private static string GetSource(string coaCode, string dateFrom, string dateTo)
     {
@@ -151,25 +158,23 @@ public class CashFlowReportService : ICashFlowReportService
         string whDateFrom = "", whDateFrom2 = "", whDateTo = "";
 
         if (!string.IsNullOrEmpty(coaCode))
-            whCbCoa = $"AND CoaCode = '{coaCode.Replace("'", "''")}'";
+            whCbCoa = "AND CoaCode = @coaCode";
 
         if (!string.IsNullOrEmpty(dateFrom))
         {
-            dateFrom = dateFrom.Replace("'", "''");
-            whDateFrom = $"AND DATEDIFF(DAY, [Date], '{dateFrom}') <= 0";
-            whDateFrom2 = $"AND DATEDIFF(DAY, [Date], '{dateFrom}') > 0";
+            whDateFrom = "AND DATEDIFF(DAY, [Date], @dateFrom) <= 0";
+            whDateFrom2 = "AND DATEDIFF(DAY, [Date], @dateFrom) > 0";
         }
 
         if (!string.IsNullOrEmpty(dateTo))
         {
-            dateTo = dateTo.Replace("'", "''");
-            whDateTo = $"AND DATEDIFF(DAY, [Date], '{dateTo}') >= 0";
+            whDateTo = "AND DATEDIFF(DAY, [Date], @dateTo) >= 0";
         }
 
 
         string sql = $@"
-                DECLARE @periodStart AS VARCHAR(6) = FORMAT(DATEADD(d,1,CONVERT(DATE,'{dateFrom}')),'yyyyMM'),
-                    @periodEnd AS VARCHAR(6) = FORMAT(DATEADD(d,1,CONVERT(DATE,'{dateTo}')),'yyyyMM')
+                DECLARE @periodStart AS VARCHAR(6) = FORMAT(DATEADD(d,1,CONVERT(DATE,@dateFrom)),'yyyyMM'),
+                    @periodEnd AS VARCHAR(6) = FORMAT(DATEADD(d,1,CONVERT(DATE,@dateTo)),'yyyyMM')
                 ;WITH cte_cb_h_src AS (
                     SELECT DISTINCT Code,VouCode,[Date],Rate,CurrCode,CoaCode AS CbCoa
                     FROM Finance.GeneralCashBankHeader

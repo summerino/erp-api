@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Sales;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Sales;
@@ -46,9 +47,9 @@ public class SalesTargetReportService : ISalesTargetReportService
                             (!salesId.HasValue || salesId <= 0 ? "" : $" AND so.SalesBy = {salesId}") +
                             (!groupId.HasValue || groupId <= 0 ? "" : $" AND ig.Id = {groupId}") +
                             (!groupSubGroupId.HasValue || groupSubGroupId <= 0 ? "" : $" AND igs.Id = {groupSubGroupId}") +
-                            (string.IsNullOrEmpty(groupSubGroup) ? "" : @$" AND (im.SubGroup1 = '{groupSubGroup}'
-                            OR im.SubGroup2 = '{groupSubGroup}' OR im.SubGroup3 = '{groupSubGroup}' OR im.SubGroup4 = '{groupSubGroup}'
-                            OR im.SubGroup5 = '{groupSubGroup}')") +
+                            (string.IsNullOrEmpty(groupSubGroup) ? "" : @" AND (im.SubGroup1 = @groupSubGroup
+                            OR im.SubGroup2 = @groupSubGroup OR im.SubGroup3 = @groupSubGroup OR im.SubGroup4 = @groupSubGroup
+                            OR im.SubGroup5 = @groupSubGroup)") +
                             @"UNION
                             SELECT inv.[Date], inv.DueDate, inv.Code, inv.CustCode, inv.CustName,
                             im.Initial AS ItemInitial, im.[Name] AS ItemName, dlv_d.Qty,
@@ -82,11 +83,14 @@ public class SalesTargetReportService : ISalesTargetReportService
                             (!salesId.HasValue || salesId <= 0 ? "" : $" AND so.SalesBy = {salesId}") +
                             (!groupId.HasValue || groupId <= 0 ? "" : $" AND ig.Id = {groupId}") +
                             (!groupSubGroupId.HasValue || groupSubGroupId <= 0 ? "" : $" AND igs.Id = {groupSubGroupId}") +
-                            (string.IsNullOrEmpty(groupSubGroup) ? "" : @$" AND (im.SubGroup1 = '{groupSubGroup}'
-                            OR im.SubGroup2 = '{groupSubGroup}' OR im.SubGroup3 = '{groupSubGroup}' OR im.SubGroup4 = '{groupSubGroup}'
-                            OR im.SubGroup5 = '{groupSubGroup}')");
+                            (string.IsNullOrEmpty(groupSubGroup) ? "" : @" AND (im.SubGroup1 = @groupSubGroup
+                            OR im.SubGroup2 = @groupSubGroup OR im.SubGroup3 = @groupSubGroup OR im.SubGroup4 = @groupSubGroup
+                            OR im.SubGroup5 = @groupSubGroup)");
 
-        var tsDetailData = _db.ReportByDetailSTs.FromSqlRaw(detailQuery).ToList();
+        // fresh instances per command; caller-controlled values must never be pasted into SQL text
+        SqlParameter[] Params() => [new("@groupSubGroup", groupSubGroup ?? ""), new("@startDate", startDate ?? ""), new("@endDate", endDate ?? "")];
+
+        var tsDetailData = _db.ReportByDetailSTs.FromSqlRaw(detailQuery, Params()).ToList();
 
         if (!string.IsNullOrEmpty(startDate) && !string.IsNullOrEmpty(endDate))
         {
@@ -124,15 +128,15 @@ public class SalesTargetReportService : ISalesTargetReportService
             var dateClause = "";
             if (!string.IsNullOrEmpty(startDate) && !string.IsNullOrEmpty(endDate))
             {
-                dateClause = $" AND (st_h.StartDate BETWEEN '{startDate}' AND '{endDate}') OR (st_h.EndDate BETWEEN '{startDate}' AND '{endDate}') ";
+                dateClause = " AND (st_h.StartDate BETWEEN @startDate AND @endDate) OR (st_h.EndDate BETWEEN @startDate AND @endDate) ";
             }
             else if (!string.IsNullOrEmpty(startDate))
             {
-                dateClause = $" AND (st_h.StartDate >= '{startDate}') OR (st_h.EndDate >= '{startDate}') ";
+                dateClause = " AND (st_h.StartDate >= @startDate) OR (st_h.EndDate >= @startDate) ";
             }
             else if (!string.IsNullOrEmpty(endDate))
             {
-                dateClause = $" AND ('{endDate}' <= st_h.StartDate) OR ('{endDate}' <= st_h.EndDate ) ";
+                dateClause = " AND (@endDate <= st_h.StartDate) OR (@endDate <= st_h.EndDate ) ";
             }
 
             var targetData = _db.ReportByTargets.FromSqlRaw(@"SELECT st_s.SalesmanId AS SalesId, st_d.ItemGroupId,
@@ -144,7 +148,7 @@ public class SalesTargetReportService : ISalesTargetReportService
                     WHERE st_h.Mark != 'V'" +
                     dateClause +
                     @" GROUP BY st_s.SalesmanId, st_d.ItemGroupId,
-                    st_d.ItemSubGroupId, st_d.SubGroup");
+                    st_d.ItemSubGroupId, st_d.SubGroup", Params());
 
             var tsData = _db.ReportBySTs.FromSqlRaw(@"DECLARE @Delimiter CHAR = ';';
                     WITH cte_splitted AS (
@@ -169,11 +173,11 @@ public class SalesTargetReportService : ISalesTargetReportService
                     WHERE emp.IsActive = 1 AND emp.[Type] = 2" +
                                                     (!groupId.HasValue || groupId <= 0 ? "" : $" AND ig.Id = {groupId}") +
                                                     (!groupSubGroupId.HasValue || groupSubGroupId <= 0 ? "" : $" AND csd.Id = {groupSubGroupId}") +
-                                                    (string.IsNullOrEmpty(groupSubGroup) ? "" : @$" AND csd.[Value] = '{groupSubGroup}'") +
+                                                    (string.IsNullOrEmpty(groupSubGroup) ? "" : " AND csd.[Value] = @groupSubGroup") +
                                                     @" GROUP BY emp.Id, emp.FirstName, emp.LastName, ig.Id, ig.[Name],
                     csd.Id, csd.[Name], csd.[Value]" +
                                                     @" ORDER BY emp.FirstName, emp.LastName, 
-                    ig.[Name], csd.[Name], csd.[Value]").ToList();
+                    ig.[Name], csd.[Name], csd.[Value]", Params()).ToList();
 
             if (salesId.HasValue || salesId > 0)
             {

@@ -3,6 +3,7 @@ using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Entity.Purchase;
 using ERP.Web.API.Domain.Interfaces.Purchase;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Purchase;
@@ -26,18 +27,18 @@ public class APMutationReportService : IAPMutationReportService
         string whEndDate = "", whBbEndDate = "", whRcvEndDate = "", whCbEndDate = "";
         if (!string.IsNullOrEmpty(endDate))
         {
-            whEndDate = $"AND inv.[Date] <= '{endDate.Replace("'", "''")}'";
-            whBbEndDate = $"AND [Date] <= '{endDate.Replace("'", "''")}'";
-            whRcvEndDate = $"AND rcv.[Date] <= '{endDate.Replace("'", "''")}'";
-            whCbEndDate = $"AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= '{endDate.Replace("'", "''")}'";
+            whEndDate = "AND inv.[Date] <= @endDate";
+            whBbEndDate = "AND [Date] <= @endDate";
+            whRcvEndDate = "AND rcv.[Date] <= @endDate";
+            whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate";
         }
         
         string whSup = "", whBbSup = "", whRcvSup = "";
         if (!string.IsNullOrWhiteSpace(supCode))
         {
-            whSup = $"AND inv.SupCode = '{supCode.Replace("'", "''")}'";
-            whBbSup = $"AND SupCode = '{supCode.Replace("'", "''")}'";
-            whRcvSup = $"AND rcv.SupCode = '{supCode.Replace("'", "''")}'";
+            whSup = "AND inv.SupCode = @supCode";
+            whBbSup = "AND SupCode = @supCode";
+            whRcvSup = "AND rcv.SupCode = @supCode";
         }
 
         var whStatus = status switch
@@ -46,6 +47,8 @@ public class APMutationReportService : IAPMutationReportService
             "P" => "WHERE EndingBalance <= 0",
             _ => ""
         };
+
+        SqlParameter[] Params() => [new("@startDate", startDate), new("@endDate", endDate ?? ""), new("@supCode", supCode ?? "")];
 
         var srcQuery = sysData == "PI"
             ? @$"WITH cte_ap_src AS (
@@ -108,19 +111,19 @@ public class APMutationReportService : IAPMutationReportService
             ), cte_cb_begin_calc AS (
 	            SELECT TransCode, SUM(TransAmount) AS sum_cb_amount
 	            FROM cte_cb_src
-	            WHERE [Date] < '{startDate.Replace("'", "''")}'
+	            WHERE [Date] < @startDate
 	            GROUP BY TransCode
             ), cte_cb_calc AS (
 	            SELECT TransCode, SUM(TransAmount) AS sum_cb_amount
 	            FROM cte_cb_src
-	            WHERE [Date] >= '{startDate.Replace("'", "''")}'
+	            WHERE [Date] >= @startDate
 	            GROUP BY TransCode
             ), cte_ap_all AS (
 	            SELECT ap.*,
 		            ISNULL(cb_b.sum_cb_amount, 0) AS cb_begin_amount,
-		            CASE WHEN ap.[Date] < '{startDate.Replace("'", "''")}' THEN ap.Total - ISNULL(cb_b.sum_cb_amount, 0)
+		            CASE WHEN ap.[Date] < @startDate THEN ap.Total - ISNULL(cb_b.sum_cb_amount, 0)
 			            ELSE 0 END AS BeginningBalance,
-		            CASE WHEN ap.[Date] >= '{startDate.Replace("'", "''")}' THEN ap.Total
+		            CASE WHEN ap.[Date] >= @startDate THEN ap.Total
 			            ELSE 0 END AS TransAmount,
 		            ISNULL(cb.sum_cb_amount, 0) AS PaidAmount
 	            FROM cte_ap_src ap
@@ -152,7 +155,7 @@ public class APMutationReportService : IAPMutationReportService
 			) ap
             LEFT JOIN General.Supplier s
 	            ON s.Code = ap.Code
-            ORDER BY ap.Code").ToList();
+            ORDER BY ap.Code", Params()).ToList();
             
             custData.Add(new ReportBySupplierMutation
             {
@@ -172,7 +175,7 @@ public class APMutationReportService : IAPMutationReportService
             FROM cte_ap_all_calc ap
             LEFT JOIN General.Supplier s
 	            ON s.Code = ap.SupCode {whStatus}
-            ORDER BY ap.Code").ToList();
+            ORDER BY ap.Code", Params()).ToList();
         
         data.Add(new ReportByInvoiceAPMutation
         {

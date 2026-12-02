@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using ERP.Common.Extensions;
 using ERP.Common.Models;
 using ERP.Entity;
@@ -23,10 +24,10 @@ namespace ERP.Web.API.Domain.Services.Sales
 			string whEndDate = "", whBbEndDate = "", whCbEndDate = "", whCmEndDate = "";
 			if (!string.IsNullOrEmpty(endDate))
 			{
-				whEndDate = $"AND inv.[Date] <= '{endDate.Replace("'", "''")}'";
-				whBbEndDate = $"AND bb.[Date] <= '{endDate.Replace("'", "''")}'";
-				whCbEndDate = $"AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= '{endDate.Replace("'", "''")}'";
-				whCmEndDate = $"AND cm.[Date] <= '{endDate.Replace("'", "''")}'";
+				whEndDate = "AND inv.[Date] <= @endDate";
+				whBbEndDate = "AND bb.[Date] <= @endDate";
+				whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate";
+				whCmEndDate = "AND cm.[Date] <= @endDate";
 			}
 			
 			var cardData = _db.ReportByARCards.FromSqlRaw(
@@ -73,9 +74,9 @@ namespace ERP.Web.API.Domain.Services.Sales
 					LEFT JOIN Sales.SalesOrderHeader so ON so.Code = inv.SOCode
 					WHERE cm.Mark NOT IN ('V', 'PP') {whCmEndDate}
 				) dt
-				WHERE dt.CustCode = '{custCode.Replace("'", "''")}'
+				WHERE dt.CustCode = @custCode
 				{(salesId.HasValue ? $"AND dt.SalesId = {salesId.Value}" : "")}
-				ORDER BY dt.[Date], dt.Sort").ToList();
+				ORDER BY dt.[Date], dt.Sort", new SqlParameter("@endDate", endDate ?? ""), new SqlParameter("@custCode", custCode ?? "")).ToList();
 
 			if (!string.IsNullOrEmpty(startDate))
 			{

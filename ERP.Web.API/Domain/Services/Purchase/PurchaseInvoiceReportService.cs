@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Purchase;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Purchase;
@@ -53,7 +54,7 @@ public class PurchaseInvoiceReportService : IPurchaseInvoiceReportService
                             LEFT JOIN Purchasing.PurchaseInvoiceDetail inv_d ON inv.Code = inv_d.Code
                             LEFT JOIN Purchasing.vwPurchaseReceiveHeader rcv ON inv_d.RcvCode = rcv.Code
                             LEFT JOIN cte_rcv_detail rcv_d ON rcv.Code = rcv_d.Code" +
-                                                   (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN ('A','PP','CMP')" : $" WHERE inv.Mark = '{status.Replace("'", "''")}'") +
+                                                   (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN ('A','PP','CMP')" : " WHERE inv.Mark = @status") +
                                                    @" GROUP BY inv.[Date], inv.DueDate, inv.Code, inv.POCode, inv.SupCode, inv.SupName, inv.RefNo, inv.Mark)
                             SELECT ch.[Date], ch.DueDate, ch.Code, 
                             ch.OrderCode, ch.SupCode, ch.SupName, ch.RefNo,
@@ -61,7 +62,7 @@ public class PurchaseInvoiceReportService : IPurchaseInvoiceReportService
                             SUM(ch.Disc + ch.DiscHeader) AS Disc, SUM(ch.DPP) AS DPP,
                             SUM(ch.TaxAmount) AS TaxAmount, SUM(ch.ExemptTaxAmount) AS ExemptTaxAmount, SUM(ch.Total) AS Total, ch.[Status]
                             FROM cte_header ch
-                            GROUP BY ch.[Date], ch.DueDate, ch.Code, ch.OrderCode, ch.SupCode, ch.SupName, ch.RefNo, ch.[Status]").ToList();
+                            GROUP BY ch.[Date], ch.DueDate, ch.Code, ch.OrderCode, ch.SupCode, ch.SupName, ch.RefNo, ch.[Status]", new SqlParameter("@status", status ?? "")).ToList();
 
         var invDetailData = _db.ReportByDetailPInvs.FromSqlRaw(@"WITH cte_rcv_detail AS (SELECT rcv_d.Code, rcv_d.Qty,
                             rcv_d.UnitPrice, rcv_d.ItemId, rcv_d.UnitId, rcv_d.UnitName,

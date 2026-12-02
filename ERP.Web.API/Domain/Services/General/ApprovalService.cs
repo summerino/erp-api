@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using ERP.Common;
 using ERP.Common.Extensions;
 using ERP.Common.Models;
@@ -43,13 +44,14 @@ public class ApprovalService : IApprovalService
     public SaveResult SaveChanges(List<ApprovalRequest> data, int userId)
     {
         var result = new SaveResult(false);
-        var listQuery = data.Select(item => GenerateQuery(item.ActionId, item.Code, userId));
+        var listQuery = data.Select((item, i) => GenerateQuery(item.ActionId, item.Code, userId, i));
+        var parameters = data.Select((item, i) => new SqlParameter($"@code{i}", item.Code ?? "")).ToList();
 
         var query = string.Join(';', listQuery);
         using var transaction = _tenantCtx.Database.BeginTransaction();
         try
         {
-            _tenantCtx.Database.ExecuteSqlRaw(query);
+            _tenantCtx.Database.ExecuteSqlRaw(query, parameters);
             transaction.Commit();
         }
         catch (Exception ex) 
@@ -63,7 +65,7 @@ public class ApprovalService : IApprovalService
         return result;
     }
 
-    private string GenerateQuery(int actionId, string code, int user) 
+    private string GenerateQuery(int actionId, string code, int user, int index) 
     {
         var map = new MapApproval();
         var tableName = "";
@@ -78,17 +80,17 @@ public class ApprovalService : IApprovalService
 
         if (temp != null && isDirectInvoice)
         {
-            query = @"UPDATE Sales.SalesOrderHeader SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code='[CODE]';
-                    UPDATE Sales.SalesDeliveryHeader SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code='[CODE]';
-                    UPDATE Sales.SalesInvoiceHeader SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code='[CODE]'";
+            query = @"UPDATE Sales.SalesOrderHeader SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code=[CODE];
+                    UPDATE Sales.SalesDeliveryHeader SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code=[CODE];
+                    UPDATE Sales.SalesInvoiceHeader SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code=[CODE]";
         }
         else if (temp != null) 
         {
-            query = "UPDATE [TABLE] SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code='[CODE]'";
+            query = "UPDATE [TABLE] SET ApprovedBy='[USER]', ApprovedDate=dbo.udf_current_local_time() WHERE Code=[CODE]";
             tableName = temp.TableName;
         }
 
-        query = query.Replace("[TABLE]", tableName).Replace("[CODE]", code).Replace("[USER]", user.ToString());
+        query = query.Replace("[TABLE]", tableName).Replace("[CODE]", $"@code{index}").Replace("[USER]", user.ToString());
 
         return query;
     }

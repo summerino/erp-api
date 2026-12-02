@@ -3,6 +3,7 @@ using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Entity.Inventory;
 using ERP.Web.API.Domain.Interfaces.Inventory;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Inventory;
@@ -21,8 +22,8 @@ public class SMReportService : ISMReportService
 		string whBeginDate, whStartDate = "";
         if (!string.IsNullOrEmpty(startDate))
         {
-	        whBeginDate = $"WHERE [Date] < '{startDate.Replace("'", "''")}'";
-	        whStartDate = $"AND [Date] >= '{startDate.Replace("'", "''")}'";
+	        whBeginDate = "WHERE [Date] < @startDate";
+	        whStartDate = "AND [Date] >= @startDate";
         }
         else
         {
@@ -32,15 +33,15 @@ public class SMReportService : ISMReportService
         string whEndDate = "", whSmEndDate = "";
         if (!string.IsNullOrEmpty(endDate))
         {
-	        whEndDate = $"AND [Date] <= '{endDate.Replace("'", "''")}'";
-	        whSmEndDate = $"AND sm.[Date] <= '{endDate.Replace("'", "''")}'";
+	        whEndDate = "AND [Date] <= @endDate";
+	        whSmEndDate = "AND sm.[Date] <= @endDate";
         }
 
         string whWarehouse = "", whSmWarehouse = "";
         if (!string.IsNullOrEmpty(whCode))
         {
-	        whWarehouse = $"AND WarehouseCode = '{whCode.Replace("'", "''")}'";
-	        whSmWarehouse = $"AND sm.WarehouseCode = '{whCode.Replace("'", "''")}'";
+	        whWarehouse = "AND WarehouseCode = @whCode";
+	        whSmWarehouse = "AND sm.WarehouseCode = @whCode";
         }
         
         string whItem = "", whSmItem = "";
@@ -49,6 +50,8 @@ public class SMReportService : ISMReportService
 	        whItem = $"AND ItemId = {itemId}";
 	        whSmItem = $"AND sm.ItemId = {itemId}";
         }
+
+        SqlParameter[] Params() => [new("@startDate", startDate ?? ""), new("@endDate", endDate ?? ""), new("@whCode", whCode ?? "")];
 
         var baseQuery = @$"DECLARE @Unit int; SET @Unit = {typeUnit};
 			WITH cte_sm_src AS (
@@ -234,7 +237,7 @@ public class SMReportService : ISMReportService
 					SELECT ItemId
 					FROM Inventory.WarehouseQuantity
 					WHERE 1=1 {whWarehouse} {whItem}
-				)").ToList();
+				)", Params()).ToList();
 
 		        return data.AsQueryable().ToDataSourceResult(0, data.Count, null, null);
 	        }
@@ -268,7 +271,7 @@ public class SMReportService : ISMReportService
 				LEFT JOIN cte_begin_sm_src cte_b_sm
 					ON cte_b_sm.ItemId = cte_sm.ItemId
 				WHERE 1=1 {whStartDate}
-				ORDER BY [Date], Seq").ToList();
+				ORDER BY [Date], Seq", Params()).ToList();
 
 		        decimal balanceQty = 0, balanceInv = 0;
 		        bool first = true;
@@ -341,7 +344,7 @@ public class SMReportService : ISMReportService
 				RIGHT JOIN Inventory.Warehouse w
 					ON w.Code = cte_sm.WarehouseCode
 				LEFT JOIN cte_begin_sm_src cte_b_sm
-					ON cte_b_sm.WarehouseCode = w.Code").ToList();
+					ON cte_b_sm.WarehouseCode = w.Code", Params()).ToList();
 	        
 	        return data.AsQueryable().ToDataSourceResult(0, data.Count, null, null);
         }
@@ -442,7 +445,7 @@ public class SMReportService : ISMReportService
 					SELECT ItemId
 					FROM Inventory.WarehouseQuantity
 					WHERE 1=1 {whWarehouse} {whItem}
-				)").ToList();
+				)", Params()).ToList();
 	        
 	        return data.AsQueryable().ToDataSourceResult(0, data.Count, null, null);
         }

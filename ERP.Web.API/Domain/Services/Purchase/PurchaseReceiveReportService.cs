@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Purchase;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Purchase;
@@ -49,10 +50,10 @@ public class PurchaseReceiveReportService : IPurchaseReceiveReportService
 	                            WHEN 'INV' THEN 'Sudah Difakturkan' END AS [Status]
                             FROM Purchasing.vwPurchaseReceiveHeader rcv
                             LEFT JOIN cte_rcv_detail rcv_d ON rcv.Code = rcv_d.Code" +
-                                                  (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE rcv.Mark != 'V'" : $" WHERE rcv.Mark = '{status.Replace("'", "''")}'") +
+                                                  (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE rcv.Mark != 'V'" : " WHERE rcv.Mark = @status") +
                                                   @" GROUP BY rcv.[Date], rcv.Code, rcv.SrcTrans,
                             rcv.TransCode, rcv.RefNo, rcv.SupCode,
-                            rcv.SupName, rcv.TaxInvoiceNo, rcv.TaxInvoiceDate, rcv.Mark").ToList();
+                            rcv.SupName, rcv.TaxInvoiceNo, rcv.TaxInvoiceDate, rcv.Mark", new SqlParameter("@status", status ?? "")).ToList();
 
         var rcvDetailData = _db.ReportByDetailRCVs.FromSqlRaw(@"SELECT rcv.[Date], rcv.Code, rcv.SupCode, rcv.SupName, CAST(rcv.SrcTrans AS int) AS SrcTrans, rcv.TransCode, rcv.RefNo,
                             im.Initial AS ItemInitial, im.[Name] AS ItemName, wh.[Name] AS WarehouseName, rcv_d.Qty,  rcv_d.UnitId, rcv_d.UnitName,

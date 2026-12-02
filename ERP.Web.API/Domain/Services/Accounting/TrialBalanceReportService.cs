@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using ERP.Entity;
 using ERP.Entity.Accounting;
 using ERP.Entity.SQLQuery;
@@ -24,16 +25,10 @@ public class TrialBalanceReportService : ITrialBalanceReportService
             parRptBy = (rptBy == "1" ? null : rptBy);
 
         if (!string.IsNullOrEmpty(currCode))
-        {
             parCurrCode = (currCode == "-1" ? null : currCode);
-            currCode = currCode.Replace("'", "''");
-        }
 
         if (!string.IsNullOrEmpty(dateTo))
-            whEndYear = $"WHERE Code <> 'ENDYEAR-' + CAST(YEAR('{dateTo.Replace("'", "''")}') AS VARCHAR)";
-
-        if (!string.IsNullOrEmpty(dateFrom))
-            dateFrom = dateFrom.Replace("'", "''");
+            whEndYear = "WHERE Code <> 'ENDYEAR-' + CAST(YEAR(@dateTo) AS VARCHAR)";
 
         string cteSource = "cte_jur_src_final";
 
@@ -41,9 +36,9 @@ public class TrialBalanceReportService : ITrialBalanceReportService
                 {SourceJournalQuery.BuildQuery(dateTo: dateTo, currCode: parCurrCode, rptType: parRptBy)}
 	            ,cte_src_1 AS (
 		            SELECT CoaCode,coaName,
-					CASE WHEN '{currCode}' = '' THEN '{currCode}' ELSE CurrCode END AS currCode
+					CASE WHEN @currCode = '' THEN @currCode ELSE CurrCode END AS currCode
 		            ,LEFT(CoaCode,3) + '-1' AS sort,'0' AS isBold
-		            ,CASE WHEN DATEDIFF(d,[Date],'{dateFrom}') > 0 THEN 'BEGIN' ELSE 'CURRENT' END AS typeTime
+		            ,CASE WHEN DATEDIFF(d,[Date],@dateFrom) > 0 THEN 'BEGIN' ELSE 'CURRENT' END AS typeTime
 		            ,debetOC,creditOC
 		            FROM {cteSource}
                     {whEndYear}
@@ -102,6 +97,10 @@ public class TrialBalanceReportService : ITrialBalanceReportService
 	            ) A
 	            ORDER BY sort,CoaCode,CurrCode";
 
-        return _db.TrialBalanceResults.FromSqlRaw(sql).ToList();
+        // @sj* match SourceJournalQuery.BuildQuery placeholders
+        SqlParameter[] parameters = [new("@currCode", currCode ?? ""), new("@dateFrom", dateFrom ?? ""), new("@dateTo", dateTo ?? ""),
+            new("@sjDateTo", dateTo ?? ""), new("@sjCurrCode", parCurrCode ?? "")];
+
+        return _db.TrialBalanceResults.FromSqlRaw(sql, parameters).ToList();
     }
 }

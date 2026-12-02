@@ -31,17 +31,17 @@ public class LocalReportService : ILocalReportService
         // Set query
         var query = reportName switch
         {
-            "sales-invoice-multi" => $@"
+            "sales-invoice-multi" => @"
 SELECT TOP 1 Name, Address1, Address2, Phone, Fax
 FROM SystemManagement.Company;
 
-EXEC sp_get_si_multi_print_data '{string.Join(",", codes)}', 1;",
+EXEC sp_get_si_multi_print_data @codes, 1;",
 
-            "delivery-order-multi" => $@"
+            "delivery-order-multi" => @"
 SELECT TOP 1 Name, Address1, Address2, Phone, Fax
 FROM SystemManagement.Company;
 
-EXEC sp_get_do_multi_print_data '{string.Join(",", codes)}';",
+EXEC sp_get_do_multi_print_data @codes;",
 
             _ => null
         };
@@ -56,6 +56,7 @@ EXEC sp_get_do_multi_print_data '{string.Join(",", codes)}';",
 
         using var da = new SqlDataAdapter(query, cn);
         da.SelectCommand.CommandTimeout = 1000;
+        da.SelectCommand.Parameters.AddWithValue("@codes", string.Join(",", codes));
         da.Fill(ds);
 
         var report = new LocalReport();

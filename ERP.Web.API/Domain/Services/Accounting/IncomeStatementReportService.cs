@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using ERP.Entity;
 using ERP.Entity.Accounting;
 using ERP.Entity.SQLQuery;
@@ -187,7 +188,7 @@ public class IncomeStatementReportService : IIncomeStatementReportService
                 SELECT *,CASE WHEN [Type] = 'P' THEN 1 ELSE 0 END AS isPercent
                 INTO #tmpIsFormat_{tmpTableName}
                 FROM Accounting.IncomeStatementFormat
-                WHERE IsActive = 1 AND Category = '{fmtType}'
+                WHERE IsActive = 1 AND Category = @fmtType
 
                 ;WITH cte_is_deep_src_0 AS (
                     SELECT TBA.CoaCode AS isCode,TBA.coaName AS isName
@@ -211,8 +212,8 @@ public class IncomeStatementReportService : IIncomeStatementReportService
                     FROM #tmpJourSrc_{tmpTableName} TBA
                     INNER JOIN (
                         SELECT Code
-                        ,CASE WHEN 'S' = '{fmtType}' THEN isCode ELSE isDetCode END AS isCode
-                        ,CASE WHEN 'S' = '{fmtType}' THEN isSeq ELSE isDetSeq END AS isSeq
+                        ,CASE WHEN 'S' = @fmtType THEN isCode ELSE isDetCode END AS isCode
+                        ,CASE WHEN 'S' = @fmtType THEN isSeq ELSE isDetSeq END AS isSeq
                         FROM Accounting.COA
                         WHERE isActive = 1
                     ) TBB
@@ -445,7 +446,10 @@ public class IncomeStatementReportService : IIncomeStatementReportService
                 DROP TABLE #tmpIsFormat_{tmpTableName}
                 DROP TABLE #tmpJourSrc_{tmpTableName}";
 
-        return _db.IncomeStatementResults.FromSqlRaw(sql);
+        // @sj* match SourceJournalQuery.BuildQuery placeholders
+        SqlParameter[] parameters = [new("@fmtType", fmtType), new("@sjDateTo", parDateTo)];
+
+        return _db.IncomeStatementResults.FromSqlRaw(sql, parameters);
     }
 
     public IEnumerable<BsIsDetailResult> GetBsIsDetailLists(string typeFormat, string code, string plusMinus,
@@ -488,14 +492,16 @@ public class IncomeStatementReportService : IIncomeStatementReportService
         }
 
         string cteSource = "cte_jur_src_final";
+        // unquoted numeric in SQL: parse so only an int reaches the text
+        int pm = int.Parse(plusMinus);
 
         string sql = $@"
                 {SourceJournalQuery.BuildQuery(dateFrom, parDateTo, null, sqlCoa, null, null, null, null)}
 	            ,cte_jour_src AS (
 		            SELECT CoaCode,coaName,FORMAT([Date],'yyyyMM') AS period
                     ,CASE WHEN SrcTrans = 'END_YEAR' THEN SrcTrans ELSE '' END AS SrcTrans
-		            ,SUM(ROUND(debetOc - creditOc,4) * {plusMinus.Replace("'", "''")}) AS amountOc
-                    ,SUM(ROUND(debetOc - creditOc,4) * {plusMinus.Replace("'", "''")}) AS amountIdr
+		            ,SUM(ROUND(debetOc - creditOc,4) * {pm}) AS amountOc
+                    ,SUM(ROUND(debetOc - creditOc,4) * {pm}) AS amountIdr
 		            FROM {cteSource}
                     WHERE 1 = 1 {whEndYear} {whJourSrc}
                     GROUP BY CoaCode,coaName,FORMAT([Date],'yyyyMM')
@@ -508,6 +514,9 @@ public class IncomeStatementReportService : IIncomeStatementReportService
                 GROUP BY CoaCode,coaName
                 ORDER BY CoaCode";
 
-        return _db.BsIsDetailResults.FromSqlRaw(sql);
+        // @sj* match SourceJournalQuery.BuildQuery placeholders
+        SqlParameter[] parameters = [new("@sjDateFrom", dateFrom ?? ""), new("@sjDateTo", parDateTo)];
+
+        return _db.BsIsDetailResults.FromSqlRaw(sql, parameters);
     }
 }

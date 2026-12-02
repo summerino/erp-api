@@ -9,16 +9,16 @@ public class SourceJournalQuery
         string wh = "";
 
         if (!string.IsNullOrEmpty(dateFrom))
-            wh += $" AND DATEDIFF(DAY, [Date], '{dateFrom.Replace("'", "''")}') <= 0";
+            wh += " AND DATEDIFF(DAY, [Date], @sjDateFrom) <= 0";
 
         if (!string.IsNullOrEmpty(dateTo))
-            wh += $" AND DATEDIFF(DAY, [Date], '{dateTo.Replace("'", "''")}') >= 0";
+            wh += " AND DATEDIFF(DAY, [Date], @sjDateTo) >= 0";
 
         if (!string.IsNullOrEmpty(currCode))
-            wh += $" AND CurrCode = '{currCode.Replace("'", "''")}'";
+            wh += " AND CurrCode = @sjCurrCode";
 
         if (!string.IsNullOrEmpty(coaCode))
-            wh += $" AND CoaCode = '{coaCode.Replace("'", "''")}'";
+            wh += " AND CoaCode = @sjCoaCode";
 
         if (!string.IsNullOrEmpty(inCoaCode))
             wh += $" AND CoaCode IN ({inCoaCode})";
@@ -34,18 +34,15 @@ public class SourceJournalQuery
                     wh += " AND SrcTrans IN ('CB', 'ADJ_UNREAL')";
                     break;
                 default:
-                    wh += $" AND SrcTrans = '{src.Replace("'", "''")}'";
+                    wh += " AND SrcTrans = @sjSrc";
                     break;
             }
         }
 
-        if (!string.IsNullOrEmpty(rptType))
-            rptType = rptType.Replace("'", "''");
-
         string sql = $@"
                 ;WITH cte_jur_src AS (
                     SELECT Code,[Date]
-                    ,CASE WHEN '{rptType}' = '' THEN null ELSE [Type] END AS [Type]
+                    ,CASE WHEN {(string.IsNullOrEmpty(rptType) ? "1" : "0")} = 1 THEN null ELSE [Type] END AS [Type]
                     ,CoaCode,TypeCode,Notes
                     ,RefCode1,RefCode2,RefCode3,RefCode4,[Group]
                     ,CurrCode,Period,CustomRate,SrcTrans

@@ -4,6 +4,7 @@ using ERP.Entity;
 using ERP.Entity.Finance;
 using ERP.Entity.Inventory;
 using ERP.Web.API.Domain.Interfaces.Finance;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Finance;
@@ -32,9 +33,9 @@ public class CBReportService : ICBReportService
 	        LEFT JOIN Finance.GeneralCashBankHeader cb_header ON cb_header.Code = cb_detail.Code
 	        LEFT JOIN Accounting.COA coa ON coa.Code = cb_detail.CoaCode
 	        WHERE cb_header.Mark = 'A'" +
-            (!string.IsNullOrEmpty(coaCode) ? $" AND cb_header.CoaCode = {coaCode}" : "") +
-            (!string.IsNullOrEmpty(startDate) && !string.IsNullOrEmpty(endDate) ? $" AND ISNULL(cb_header.ChequeDate, cb_header.Date) BETWEEN '{startDate}' AND '{endDate}'"
-            : !string.IsNullOrEmpty(endDate) ? $" AND ISNULL(cb_header.ChequeDate, cb_header.Date) <= '{endDate}'" : "") + ")";
+            (!string.IsNullOrEmpty(coaCode) ? " AND cb_header.CoaCode = @coaCode" : "") +
+            (!string.IsNullOrEmpty(startDate) && !string.IsNullOrEmpty(endDate) ? " AND ISNULL(cb_header.ChequeDate, cb_header.Date) BETWEEN @startDate AND @endDate"
+            : !string.IsNullOrEmpty(endDate) ? " AND ISNULL(cb_header.ChequeDate, cb_header.Date) <= @endDate" : "") + ")";
 
         var initQuery = $@"
             WITH cte_init_cb AS ( SELECT cb_header.CoaCode, 
@@ -42,8 +43,11 @@ public class CBReportService : ICBReportService
 	        CASE WHEN cb_detail.TypeAmount = 'D' THEN TransAmount ELSE 0 END AS OutgoingBalance
 	        FROM  Finance.GeneralCashBankDetail cb_detail
 	        LEFT JOIN Finance.GeneralCashBankHeader cb_header ON cb_header.Code = cb_detail.Code
-	        WHERE cb_header.Mark = 'A' AND ISNULL(cb_header.ChequeDate, cb_header.Date) < '{startDate}'" +
-            (!string.IsNullOrEmpty(coaCode) ? $" AND cb_header.CoaCode = {coaCode}" : "") + ")";
+	        WHERE cb_header.Mark = 'A' AND ISNULL(cb_header.ChequeDate, cb_header.Date) < @startDate" +
+            (!string.IsNullOrEmpty(coaCode) ? " AND cb_header.CoaCode = @coaCode" : "") + ")";
+
+        // fresh instances per command; caller-controlled values must never be pasted into SQL text
+        SqlParameter[] Params() => [new("@coaCode", coaCode ?? ""), new("@startDate", startDate ?? ""), new("@endDate", endDate ?? "")];
 
 
         if (type == 1)
@@ -52,7 +56,7 @@ public class CBReportService : ICBReportService
             if (!string.IsNullOrEmpty(startDate))
             {
                 reportA.AddRange(_db.ReportByAccounts.FromSqlRaw(initQuery + " SELECT NULL AS [Date], 'Saldo Awal' AS Code, NULL AS Notes, CAST(0 AS decimal) AS IncomingBalance," +
-                    "CAST(0 AS decimal) AS OutgoingBalance, ISNULL(SUM(IncomingBalance - OutgoingBalance),CAST(0 AS decimal)) AS EndingBalance, CAST(1 AS bit) AS IsBold FROM cte_init_cb").ToList());
+                    "CAST(0 AS decimal) AS OutgoingBalance, ISNULL(SUM(IncomingBalance - OutgoingBalance),CAST(0 AS decimal)) AS EndingBalance, CAST(1 AS bit) AS IsBold FROM cte_init_cb", Params()).ToList());
                 endBalance = reportA.FirstOrDefault().EndingBalance;
             }
             else
@@ -69,7 +73,7 @@ public class CBReportService : ICBReportService
                 @",cte_cb_sum AS ( SELECT [Date], Code, HeaderNotes As Notes, SUM(IncomingBalance) AS IncomingBalance,
                 SUM(OutgoingBalance) AS OutgoingBalance, CAST(0 AS decimal) AS EndingBalance, CAST(0 as bit) AS IsBold
                 FROM cte_cb GROUP BY [Date],Code,HeaderNotes)
-                SELECT *FROM cte_cb_sum ORDER BY [Date], Code").ToList();
+                SELECT *FROM cte_cb_sum ORDER BY [Date], Code", Params()).ToList();
 
 
             foreach (var item in fetchedData)
@@ -98,7 +102,7 @@ public class CBReportService : ICBReportService
             {
                 reportAD.AddRange(_db.ReportByAccountDetails.FromSqlRaw(initQuery + " SELECT NULL AS [Date], 'Saldo Awal' AS Code, NULL AS Notes," +
                     "NULL AS TransCode, NULL AS CoaCode, NULL AS CoaName, CAST(0 AS decimal) AS IncomingBalance," +
-                    "CAST(0 AS decimal) AS OutgoingBalance, ISNULL(SUM(IncomingBalance - OutgoingBalance), CAST(0 AS decimal)) AS EndingBalance, CAST(1 as bit) AS IsBold FROM cte_init_cb").ToList());
+                    "CAST(0 AS decimal) AS OutgoingBalance, ISNULL(SUM(IncomingBalance - OutgoingBalance), CAST(0 AS decimal)) AS EndingBalance, CAST(1 as bit) AS IsBold FROM cte_init_cb", Params()).ToList());
                 endBalance = reportAD.FirstOrDefault().EndingBalance;
             }
             else
@@ -114,7 +118,7 @@ public class CBReportService : ICBReportService
             var fetchedData = _db.ReportByAccountDetails.FromSqlRaw(baseQuery +
                 @"SELECT [Date], Code, DetailNotes As Notes, TransCode, DetailCoaCode AS CoaCode, [Name] AS CoaName,
 	            IncomingBalance, OutgoingBalance, CAST(0 AS decimal) AS EndingBalance, CAST(0 as bit) AS IsBold
-	            FROM cte_cb ORDER BY [Date], Code").ToList();
+	            FROM cte_cb ORDER BY [Date], Code", Params()).ToList();
 
             foreach (var item in fetchedData)
             {
@@ -142,7 +146,7 @@ public class CBReportService : ICBReportService
             {
                 initData = _db.ReportByAllAccounts.FromSqlRaw(initQuery + @"SELECT CoaCode AS Code, NULL AS Name, CAST(0 AS decimal) AS BeginningBalance,
                 CAST(0 AS decimal) AS IncomingBalance, CAST(0 AS decimal) AS OutgoingBalance, ISNULL(SUM(IncomingBalance - OutgoingBalance),CAST(0 AS decimal)) AS EndingBalance
-	            FROM cte_init_cb GROUP BY CoaCode").ToList();
+	            FROM cte_init_cb GROUP BY CoaCode", Params()).ToList();
             }
 
             var fetchedData = _db.ReportByAllAccounts.FromSqlRaw(baseQuery +
@@ -150,7 +154,7 @@ public class CBReportService : ICBReportService
 	            SUM(cb.IncomingBalance) AS IncomingBalance, SUM(cb.OutgoingBalance) AS OutgoingBalance, CAST(0 AS decimal) AS EndingBalance
 	            FROM cte_cb cb
 	            LEFT JOIN Accounting.COA coa ON coa.Code = cb.HeaderCoaCode
-	            GROUP BY cb.HeaderCoaCode, coa.[Name]").ToList();
+	            GROUP BY cb.HeaderCoaCode, coa.[Name]", Params()).ToList();
 
 
             foreach (var item in fetchedData)
