@@ -71,11 +71,16 @@ builder.Services.Configure<JwtConfig>(builder.Configuration.GetSection("JwtConfi
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(
-        builder =>
+        policy =>
         {
-            builder.AllowAnyOrigin()
-                .AllowAnyHeader()
-                .AllowAnyMethod();
+            // Comma-separated, e.g. Cors__AllowedOrigins=https://you.github.io. Unset = any origin (local dev).
+            var origins = builder.Configuration["Cors:AllowedOrigins"]?
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (origins is { Length: > 0 })
+                policy.WithOrigins(origins);
+            else
+                policy.AllowAnyOrigin();
+            policy.AllowAnyHeader().AllowAnyMethod();
         });
 });
 
@@ -374,6 +379,11 @@ SyncfusionLicenseProvider.RegisterLicense(builder.Configuration["SyncfusionLic"]
 BoldLicenseProvider.RegisterLicense(builder.Configuration["BoldLic"]);
 
 app.MapControllers();
+
+// Liveness + DB reachability, used by the frontend's "waking up server" screen and host health checks.
+app.MapGet("/health", async (CatalogContext db) =>
+        await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503))
+    .AllowAnonymous();
 
 // Db migrations
 using (var scope = app.Services.CreateScope())
