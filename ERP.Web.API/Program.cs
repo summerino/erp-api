@@ -373,6 +373,37 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// The shared demo login may read and create, but not delete/void, close, or change users, roles and settings.
+// shortcut: route list covers endpoints that skip the per-role action check (or that the demo role may use but must not, like creating users and storing report SQL); drop it once every write action checks permissions server-side.
+var demoUsername = builder.Configuration["Demo:Username"];
+if (!string.IsNullOrEmpty(demoUsername))
+{
+    app.Use(async (ctx, next) =>
+    {
+        var user = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                   ?? ctx.User.FindFirst("sub")?.Value;
+        if (user == demoUsername && IsBlockedForDemo(ctx.Request))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsJsonAsync(new { success = false, message = "This action is disabled in the demo." });
+            return;
+        }
+        await next();
+    });
+}
+
+static bool IsBlockedForDemo(HttpRequest request)
+{
+    if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method))
+        return false;
+    var path = request.Path.Value?.ToLowerInvariant() ?? "";
+    bool Under(string root) => path == root || path.StartsWith(root + "/");
+    return HttpMethods.IsDelete(request.Method)
+           || path.Contains("/close/")
+           || path.Contains("change-password")
+           || Under("/user") || Under("/role") || Under("/company-profile") || Under("/system-parameter") || Under("/dynamic-report-template");
+}
+
 // Register Syncfusion license
 SyncfusionLicenseProvider.RegisterLicense(builder.Configuration["SyncfusionLic"]);
 
