@@ -45,7 +45,7 @@ public class OutstandingChequeReportService : IOutstandingChequeReportService
                         LEFT JOIN (SELECT Code, CustName FROM Sales.vwCreditMemo UNION SELECT Code, CustName FROM Accounting.vwBeginningBalanceCreditMemo) cm ON cm.Code = cb_d.TransCode
 						LEFT JOIN Finance.vwGeneralCashBankHeader cb ON cb.Code = cb_d.Code
 						WHERE cb.ChequeDate IS NOT NULL AND cb.Mark = 'A'" +
-                                                             (string.IsNullOrEmpty(coaCode) ? "" : " AND cb_d.CoaCode = @coaCode") +
+                                                             (string.IsNullOrEmpty(coaCode) ? "" : " AND cb_d.CoaCode = @coaCode ") +
                                                              " ORDER BY cb.ChequeDate ASC, cb_d.CoaName ASC, BalanceIn DESC, BalanceOut DESC",
                                                              new SqlParameter("@coaCode", coaCode ?? "")).ToList();
 

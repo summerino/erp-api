@@ -3189,18 +3189,18 @@ public class SalesOrderService : GeneralService<SalesOrderHeader>, ISalesOrderSe
     private void RestoreCreditUsed(string transCode, string custCode)
     {
         var prevAmount = Db.SalesOrderHeaders.AsNoTracking().FirstOrDefault(x => x.Code.Equals(transCode))?.Total;
-        string query = $"update General.Customer set CreditUsed= (CreditUsed - {prevAmount}) where code = @custCode";
+        string query = $"update General.Customer set CreditUsed= (CreditUsed - {prevAmount}) where code = @custCode ";
         Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     private void RestoreCreditUsedFromCloseAction(string transCode, string custCode)
     {
         var amount = Db.SalesOrderDetails.Where(x => x.Code == transCode).Sum(x => (x.Qty - x.QtyDlv) * x.NettPrice);
-        string query = $"update General.Customer set CreditUsed= (CreditUsed - {amount}) where code = @custCode";
+        string query = $"update General.Customer set CreditUsed= (CreditUsed - {amount}) where code = @custCode ";
         Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     private void UpdateCreditUsed(string custCode, decimal total)
     {
-        string query = $"update General.Customer set CreditUsed= (CreditUsed + {total}) where code = @custCode";
+        string query = $"update General.Customer set CreditUsed= (CreditUsed + {total}) where code = @custCode ";
         Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     #endregion

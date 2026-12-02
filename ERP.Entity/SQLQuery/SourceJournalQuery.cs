@@ -15,10 +15,10 @@ public class SourceJournalQuery
             wh += " AND DATEDIFF(DAY, [Date], @sjDateTo) >= 0";
 
         if (!string.IsNullOrEmpty(currCode))
-            wh += " AND CurrCode = @sjCurrCode";
+            wh += " AND CurrCode = @sjCurrCode ";
 
         if (!string.IsNullOrEmpty(coaCode))
-            wh += " AND CoaCode = @sjCoaCode";
+            wh += " AND CoaCode = @sjCoaCode ";
 
         if (!string.IsNullOrEmpty(inCoaCode))
             wh += $" AND CoaCode IN ({inCoaCode})";
@@ -34,7 +34,7 @@ public class SourceJournalQuery
                     wh += " AND SrcTrans IN ('CB', 'ADJ_UNREAL')";
                     break;
                 default:
-                    wh += " AND SrcTrans = @sjSrc";
+                    wh += " AND SrcTrans = @sjSrc ";
                     break;
             }
         }

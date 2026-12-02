@@ -173,7 +173,7 @@ public class SalesTargetReportService : ISalesTargetReportService
                     WHERE emp.IsActive = 1 AND emp.[Type] = 2" +
                                                     (!groupId.HasValue || groupId <= 0 ? "" : $" AND ig.Id = {groupId}") +
                                                     (!groupSubGroupId.HasValue || groupSubGroupId <= 0 ? "" : $" AND csd.Id = {groupSubGroupId}") +
-                                                    (string.IsNullOrEmpty(groupSubGroup) ? "" : " AND csd.[Value] = @groupSubGroup") +
+                                                    (string.IsNullOrEmpty(groupSubGroup) ? "" : " AND csd.[Value] = @groupSubGroup ") +
                                                     @" GROUP BY emp.Id, emp.FirstName, emp.LastName, ig.Id, ig.[Name],
                     csd.Id, csd.[Name], csd.[Value]" +
                                                     @" ORDER BY emp.FirstName, emp.LastName, 

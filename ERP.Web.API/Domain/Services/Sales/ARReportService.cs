@@ -82,7 +82,7 @@ public class ARReportService : IARReportService
                             WHERE inv.Mark IN('A', 'PP', 'CMP') AND inv.[Date] <= @date 
                             AND ((inv.[Date] = @date AND inv.Total - inv_sum.PaidAmount >= 0) OR (inv.[Date] < @date AND inv.Total - inv_sum.PaidAmount > 0))" + 
                             (slsId > 0 ? $" AND so.SalesBy = {slsId} " : "") +
-                            (!string.IsNullOrEmpty(custCode) ? " AND inv.CustCode = @custCode" : "") +
+                            (!string.IsNullOrEmpty(custCode) ? " AND inv.CustCode = @custCode " : "") +
                             @" UNION
                             SELECT bb_ar.[Date], bb_ar.DueDate, bb_ar.Code,
                             '' AS SalesId, '' AS SalesName,
@@ -92,7 +92,7 @@ public class ARReportService : IARReportService
                             FROM Accounting.vwBeginningBalanceAR bb_ar
                             LEFT JOIN cte_inv_sum inv_sum ON inv_sum.Code = bb_ar.Code
                             WHERE @salesId <= 0 AND bb_ar.[Date] <= @date AND (bb_ar.Amount - inv_sum.PaidAmount) > 0" +
-                            (!string.IsNullOrEmpty(custCode) ? " AND bb_ar.CustCode = @custCode" : "") + ")";
+                            (!string.IsNullOrEmpty(custCode) ? " AND bb_ar.CustCode = @custCode " : "") + ")";
 
                 var custQuery = invQuery + @"SELECT cs.Code, cs.Initial, cs.[Name],
                             COUNT(inv.CustCode) AS TotalTrans, ISNULL(SUM(inv.TotalAmount), CAST(0 as decimal(19,8))) AS TotalAmount,
@@ -100,7 +100,7 @@ public class ARReportService : IARReportService
                             CAST(0 as decimal(19,8))) AS RemainderAmount
                             FROM General.Customer cs
                             LEFT JOIN cte_inv inv ON inv.CustCode = cs.Code" +
-                            (!string.IsNullOrEmpty(custCode) ? " WHERE cs.Code = @custCode" : "") +
+                            (!string.IsNullOrEmpty(custCode) ? " WHERE cs.Code = @custCode " : "") +
                             @" GROUP BY cs.Code, cs.Initial, cs.[Name]
                             HAVING COUNT(inv.CustCode) > 0";
 
@@ -133,7 +133,7 @@ public class ARReportService : IARReportService
                                 AND ((dlv.[Date] = @date AND (dlv.Total - ISNULL((inv_sum.PaidAmount * dlv.Total / inv.Total), CAST(0 as decimal(19,8)))) >= 0)
                                 OR (dlv.[Date] < @date AND (dlv.Total - ISNULL((inv_sum.PaidAmount * dlv.Total / inv.Total), CAST(0 as decimal(19, 8)))) > 0))" + 
                                 (slsId > 0 ? $" AND so.SalesBy = {slsId} " : "") +
-                                (!string.IsNullOrEmpty(custCode) ? " AND inv.CustCode = @custCode" : "") +
+                                (!string.IsNullOrEmpty(custCode) ? " AND inv.CustCode = @custCode " : "") +
                                 @" UNION
                                 SELECT bb_ar.[Date], bb_ar.DueDate, bb_ar.Code,
                                 '' AS SrcCode, '' AS InvCode,
@@ -144,7 +144,7 @@ public class ARReportService : IARReportService
                                 FROM Accounting.vwBeginningBalanceAR bb_ar
                                 LEFT JOIN cte_inv_sum inv_sum ON inv_sum.Code = bb_ar.Code
                                 WHERE @salesId <= 0 AND bb_ar.[Date] <= @date AND (bb_ar.Amount - inv_sum.PaidAmount) > 0" +
-                                (!string.IsNullOrEmpty(custCode) ? " AND bb_ar.CustCode = @custCode" : "") + ")";
+                                (!string.IsNullOrEmpty(custCode) ? " AND bb_ar.CustCode = @custCode " : "") + ")";
 
                 var custQuery = dlvQuery + @"SELECT cs.Code, cs.Initial, cs.[Name],
                             COUNT(inv.CustCode) AS TotalTrans, ISNULL(SUM(inv.TotalAmount), CAST(0 as decimal(19,8))) AS TotalAmount,
@@ -152,7 +152,7 @@ public class ARReportService : IARReportService
                             CAST(0 as decimal(19,8))) AS RemainderAmount
                             FROM General.Customer cs
                             LEFT JOIN cte_inv inv ON inv.CustCode = cs.Code" +
-                            (!string.IsNullOrEmpty(custCode) ? " WHERE cs.Code = @custCode" : "") +
+                            (!string.IsNullOrEmpty(custCode) ? " WHERE cs.Code = @custCode " : "") +
                             @" GROUP BY cs.Code, cs.Initial, cs.[Name]
                             HAVING COUNT(inv.CustCode) > 0";
 

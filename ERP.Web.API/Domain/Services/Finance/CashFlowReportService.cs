@@ -158,7 +158,7 @@ public class CashFlowReportService : ICashFlowReportService
         string whDateFrom = "", whDateFrom2 = "", whDateTo = "";
 
         if (!string.IsNullOrEmpty(coaCode))
-            whCbCoa = "AND CoaCode = @coaCode";
+            whCbCoa = "AND CoaCode = @coaCode ";
 
         if (!string.IsNullOrEmpty(dateFrom))
         {

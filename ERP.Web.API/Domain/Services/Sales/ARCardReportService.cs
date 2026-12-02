@@ -24,10 +24,10 @@ namespace ERP.Web.API.Domain.Services.Sales
 			string whEndDate = "", whBbEndDate = "", whCbEndDate = "", whCmEndDate = "";
 			if (!string.IsNullOrEmpty(endDate))
 			{
-				whEndDate = "AND inv.[Date] <= @endDate";
-				whBbEndDate = "AND bb.[Date] <= @endDate";
-				whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate";
-				whCmEndDate = "AND cm.[Date] <= @endDate";
+				whEndDate = "AND inv.[Date] <= @endDate ";
+				whBbEndDate = "AND bb.[Date] <= @endDate ";
+				whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate ";
+				whCmEndDate = "AND cm.[Date] <= @endDate ";
 			}
 			
 			var cardData = _db.ReportByARCards.FromSqlRaw(

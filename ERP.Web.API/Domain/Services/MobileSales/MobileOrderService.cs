@@ -864,7 +864,7 @@ public class MobileOrderService : GeneralService<MobileOrderHeader>, IMobileOrde
 
     private void UpdateCreditUsed(string custCode, decimal total)
     {
-        string query = $"update General.Customer set CreditUsed= (CreditUsed + {total}) where code = @custCode";
+        string query = $"update General.Customer set CreditUsed= (CreditUsed + {total}) where code = @custCode ";
         Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     #endregion

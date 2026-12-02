@@ -105,7 +105,7 @@ public class GeneralLedgerReportService : IGeneralLedgerReportService
             sqlCoa = @"
                         SELECT DISTINCT Code
                         FROM Accounting.COA
-                        WHERE Code BETWEEN @coaFrom AND @coaTo";
+                        WHERE Code BETWEEN @coaFrom AND @coaTo ";
         }
 
         string whEndYear = "";

@@ -31,7 +31,7 @@ public class SalesInvoiceReportService : ISalesInvoiceReportService
                             LEFT JOIN Sales.vwSalesDeliveryHeader dlv ON inv_d.DOCode = dlv.Code
                             LEFT JOIN Sales.vwSalesDeliveryDetail dlv_d ON dlv.Code = dlv_d.Code
                             LEFT JOIN Sales.vwSalesOrderHeader so ON so.Code = inv.SOCode" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status ") +
                             (salesId.HasValue ? string.IsNullOrEmpty(status) ? $" WHERE so.SalesBy = {salesId.Value}" : $" AND so.SalesBy = {salesId.Value}" : "" ) +
                             @" GROUP BY inv.[Date], inv.DueDate, inv.Code, inv.SOCode, inv.SalesInitial, inv.SalesName, inv.CustCode, inv.CustName, inv.Mark)
                             SELECT ch.[Date], ch.DueDate, ch.Code, 
@@ -72,7 +72,7 @@ public class SalesInvoiceReportService : ISalesInvoiceReportService
                             LEFT JOIN Sales.vwSalesOrderHeader so ON so.Code = inv.SOCode
                             LEFT JOIN Inventory.Item im ON im.Id = dlv_d.ItemId
                             LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status ") +
                             (salesId.HasValue ? string.IsNullOrEmpty(status) ? $" WHERE so.SalesBy = {salesId.Value}" : $" AND so.SalesBy = {salesId.Value}" : "") +
                             (!itemId.HasValue || itemId <= 0 ? "" : string.IsNullOrEmpty(status) && !salesId.HasValue ? $" WHERE dlv_d.ItemId = {itemId}" : $" AND dlv_d.ItemId = {itemId}") +
                             @" UNION
@@ -100,7 +100,7 @@ public class SalesInvoiceReportService : ISalesInvoiceReportService
                             LEFT JOIN Sales.vwSalesOrderHeader so ON so.Code = inv.SOCode
                             LEFT JOIN Inventory.Item im ON im.Id = dlv_d.ItemId
                             LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status ") +
                             (salesId.HasValue ? string.IsNullOrEmpty(status) ? $" WHERE so.SalesBy = {salesId.Value}" : $" AND so.SalesBy = {salesId.Value}" : "") +
                             (!itemId.HasValue || itemId <= 0 ? "" : string.IsNullOrEmpty(status) && !salesId.HasValue ? $" WHERE dlv_d.ItemId = {itemId}" : $" AND dlv_d.ItemId = {itemId}") +
                             @")SELECT *FROM cte_detail_si

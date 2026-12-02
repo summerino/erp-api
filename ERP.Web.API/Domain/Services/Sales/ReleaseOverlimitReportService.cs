@@ -23,9 +23,9 @@ namespace ERP.Web.API.Domain.Services.Sales
                         LEFT JOIN SystemManagement.[User] sy ON sy.Id = so.OverlimitApprovedBy
                         LEFT JOIN General.Employee emp ON emp.Id = sy.EmployeeId
                         WHERE so.OverlimitApprovedBy IS NOT NULL AND so.OverlimitApprovedDate IS NOT NULL" +
-                        (string.IsNullOrEmpty(releasedBy) ? "" : " AND sy.EmployeeId = @releasedBy") +
-                        (string.IsNullOrEmpty(custCode) ? "" : " AND so.CustCode = @custCode"),
-                        new SqlParameter("@releasedBy", releasedBy ?? ""), new SqlParameter("@custCode", custCode ?? "")).ToList();
+                        (string.IsNullOrEmpty(releasedBy) ? "" : " AND sy.EmployeeId = @releasedBy ") +
+                        (string.IsNullOrEmpty(custCode) ? "" : " AND so.CustCode = @custCode "),
+                        new SqlParameter("@releasedBy", long.TryParse(releasedBy, out var employeeId) ? employeeId : -1), new SqlParameter("@custCode", custCode ?? "")).ToList();
 
             if (!string.IsNullOrEmpty(startDate) && !string.IsNullOrEmpty(endDate))
             {

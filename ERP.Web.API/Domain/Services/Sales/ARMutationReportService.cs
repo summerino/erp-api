@@ -28,18 +28,18 @@ public class ARMutationReportService : IARMutationReportService
         string whEndDate = "", whBbEndDate = "",whDoEndDate = "", whCbEndDate = "";
         if (!string.IsNullOrEmpty(endDate))
         {
-            whEndDate = "AND inv.[Date] <= @endDate";
-            whBbEndDate = "AND [Date] <= @endDate";
-            whDoEndDate = "AND dlv.[Date] <= @endDate";
-            whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate";
+            whEndDate = "AND inv.[Date] <= @endDate ";
+            whBbEndDate = "AND [Date] <= @endDate ";
+            whDoEndDate = "AND dlv.[Date] <= @endDate ";
+            whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate ";
         }
         
         string whCust = "", whBbCust = "", whDoCust = "";
         if (!string.IsNullOrWhiteSpace(custCode))
         {
-            whCust = "AND inv.CustCode = @custCode";
-            whBbCust = "AND CustCode = @custCode";
-            whDoCust = "AND dlv.CustCode = @custCode";
+            whCust = "AND inv.CustCode = @custCode ";
+            whBbCust = "AND CustCode = @custCode ";
+            whDoCust = "AND dlv.CustCode = @custCode ";
         }
 
         string whSales = "", whBbSales = "";

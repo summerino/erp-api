@@ -33,9 +33,9 @@ public class CBReportService : ICBReportService
 	        LEFT JOIN Finance.GeneralCashBankHeader cb_header ON cb_header.Code = cb_detail.Code
 	        LEFT JOIN Accounting.COA coa ON coa.Code = cb_detail.CoaCode
 	        WHERE cb_header.Mark = 'A'" +
-            (!string.IsNullOrEmpty(coaCode) ? " AND cb_header.CoaCode = @coaCode" : "") +
-            (!string.IsNullOrEmpty(startDate) && !string.IsNullOrEmpty(endDate) ? " AND ISNULL(cb_header.ChequeDate, cb_header.Date) BETWEEN @startDate AND @endDate"
-            : !string.IsNullOrEmpty(endDate) ? " AND ISNULL(cb_header.ChequeDate, cb_header.Date) <= @endDate" : "") + ")";
+            (!string.IsNullOrEmpty(coaCode) ? " AND cb_header.CoaCode = @coaCode " : "") +
+            (!string.IsNullOrEmpty(startDate) && !string.IsNullOrEmpty(endDate) ? " AND ISNULL(cb_header.ChequeDate, cb_header.Date) BETWEEN @startDate AND @endDate "
+            : !string.IsNullOrEmpty(endDate) ? " AND ISNULL(cb_header.ChequeDate, cb_header.Date) <= @endDate " : "") + ")";
 
         var initQuery = $@"
             WITH cte_init_cb AS ( SELECT cb_header.CoaCode, 
@@ -43,8 +43,8 @@ public class CBReportService : ICBReportService
 	        CASE WHEN cb_detail.TypeAmount = 'D' THEN TransAmount ELSE 0 END AS OutgoingBalance
 	        FROM  Finance.GeneralCashBankDetail cb_detail
 	        LEFT JOIN Finance.GeneralCashBankHeader cb_header ON cb_header.Code = cb_detail.Code
-	        WHERE cb_header.Mark = 'A' AND ISNULL(cb_header.ChequeDate, cb_header.Date) < @startDate" +
-            (!string.IsNullOrEmpty(coaCode) ? " AND cb_header.CoaCode = @coaCode" : "") + ")";
+	        WHERE cb_header.Mark = 'A' AND ISNULL(cb_header.ChequeDate, cb_header.Date) < @startDate " +
+            (!string.IsNullOrEmpty(coaCode) ? " AND cb_header.CoaCode = @coaCode " : "") + ")";
 
         // fresh instances per command; caller-controlled values must never be pasted into SQL text
         SqlParameter[] Params() => [new("@coaCode", coaCode ?? ""), new("@startDate", startDate ?? ""), new("@endDate", endDate ?? "")];

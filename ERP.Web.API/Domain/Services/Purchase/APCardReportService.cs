@@ -24,9 +24,9 @@ namespace ERP.Web.API.Domain.Services.Purchase
 			string whEndDate = "", whCbEndDate = "", whDmEndDate = "";
 			if (!string.IsNullOrEmpty(endDate))
 			{
-				whEndDate = "AND [Date] <= @endDate";
-				whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate";
-				whDmEndDate = "AND dm.[Date] <= @endDate";
+				whEndDate = "AND [Date] <= @endDate ";
+				whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate ";
+				whDmEndDate = "AND dm.[Date] <= @endDate ";
 			}
 			
 			var cardData = _db.ReportByAPCards.FromSqlRaw(

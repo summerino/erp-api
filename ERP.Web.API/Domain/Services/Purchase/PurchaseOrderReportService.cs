@@ -27,7 +27,7 @@ public class PurchaseOrderReportService : IPurchaseOrderReportService
 	                            WHEN 'CLS' THEN 'Ditutup' END AS [Status]
                             FROM Purchasing.vwPurchaseOrderHeader po
                             LEFT JOIN Purchasing.vwPurchaseOrderDetail po_d ON po.Code = po_d.Code" +
-                                                (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE po.Mark != 'V'" : " WHERE po.Mark = @status") +
+                                                (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE po.Mark != 'V'" : " WHERE po.Mark = @status ") +
                                                 " GROUP BY po.[Date], po.Code, po.SupCode, po.SupName, po.SubTotal, po.DPP, po.TaxAmount, po.ExemptTaxAmount, po.Total, po.Mark", new SqlParameter("@status", status ?? "")).ToList();
 
         var poDetailData = _db.ReportByDetailPOs.FromSqlRaw(@"SELECT po.[Date], po.Code, po.SupCode, po.SupName,

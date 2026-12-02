@@ -33,7 +33,7 @@ public class ActiveTransactionService : IActiveTransactionService
                 WHERE Code=@code
                 AND ViewedBy <> '{userId}'
                 AND ViewedDate IS NOT NULL
-                AND DATEDIFF(MINUTE, ViewedDate, dbo.udf_current_local_time()) < @timeout";
+                AND DATEDIFF(MINUTE, ViewedDate, dbo.udf_current_local_time()) < @timeout ";
 
         return Convert.ToInt16(_tenantCtx.NewCodes.FromSqlRaw(query, new SqlParameter("@code", code ?? ""), new SqlParameter("@timeout", timeout)).SingleOrDefault()?.Value ?? "0") < 1;
     }
@@ -204,7 +204,7 @@ public class ActiveTransactionService : IActiveTransactionService
                 LEFT JOIN SystemManagement.[User] u ON u.Id = t.ViewedBy
                 WHERE t.ViewedBy IS NOT NULL
                 AND t.ViewedDate IS NOT NULL
-                AND DATEDIFF(MINUTE, t.ViewedDate, dbo.udf_current_local_time()) < @timeout" + extraFilter;
+                AND DATEDIFF(MINUTE, t.ViewedDate, dbo.udf_current_local_time()) < @timeout " + extraFilter;
 
             listQuery.Add(query);
         }

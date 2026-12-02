@@ -33,7 +33,7 @@ public class JournalReportService : IJournalReportService
             {
                 wh += (rptBy.ToUpper() == "N")
                     ? "WHERE Code LIKE @vouFrom + '%'"
-                    : "WHERE Code = @vouFrom";
+                    : "WHERE Code = @vouFrom ";
             }
 
             cteName = "cte_det_filter_c";

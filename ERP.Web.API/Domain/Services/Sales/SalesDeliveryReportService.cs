@@ -43,7 +43,7 @@ public class SalesDeliveryReportService : ISalesDeliveryReportService
                             WHERE do.FromDirectInvoice = 0" +
                             (salesId.HasValue ? $@" AND CASE WHEN do.SrcTrans = 1 AND so.SalesBy = {salesId.Value} THEN 1
                             WHEN do.SrcTrans = 2 AND sr.SalesBy = {salesId.Value} THEN 1 ELSE 0 END = 1" : "") +
-                            (string.IsNullOrEmpty(status) ? " AND do.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND do.Mark NOT IN ('V', 'OL')" : " AND do.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? " AND do.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND do.Mark NOT IN ('V', 'OL')" : " AND do.Mark = @status ") +
                             @" GROUP BY do.[Date], do.Code,
                             CASE WHEN do.SrcTrans = 1 THEN so.SalesInitial ELSE sr.SalesInitial END,
                             CASE WHEN do.SrcTrans = 1 THEN so.SalesName ELSE sr.SalesName END,
@@ -83,7 +83,7 @@ public class SalesDeliveryReportService : ISalesDeliveryReportService
                             WHERE do.FromDirectInvoice = 0" +
                             (salesId.HasValue ? $@" AND CASE WHEN do.SrcTrans = 1 AND so.SalesBy = {salesId.Value} THEN 1
                             WHEN do.SrcTrans = 2 AND sr.SalesBy = {salesId.Value} THEN 1 ELSE 0 END = 1" : "") +
-                            (string.IsNullOrEmpty(status) ? " AND do.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND do.Mark NOT IN ('V', 'OL')" : " AND do.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? " AND do.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND do.Mark NOT IN ('V', 'OL')" : " AND do.Mark = @status ") +
                             (!itemId.HasValue || itemId <= 0 ? "" : $" AND do_d.ItemId = {itemId}") +
                             @"UNION
                             SELECT do.[Date], do.Code,
@@ -122,7 +122,7 @@ public class SalesDeliveryReportService : ISalesDeliveryReportService
                             WHERE do.FromDirectInvoice = 0" +
                             (salesId.HasValue ? $@" AND CASE WHEN do.SrcTrans = 1 AND so.SalesBy = {salesId.Value} THEN 1
                             WHEN do.SrcTrans = 2 AND sr.SalesBy = {salesId.Value} THEN 1 ELSE 0 END = 1" : "") +
-                            (string.IsNullOrEmpty(status) ? " AND do.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND do.Mark NOT IN ('V', 'OL')" : " AND do.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? " AND do.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND do.Mark NOT IN ('V', 'OL')" : " AND do.Mark = @status ") +
                             (!itemId.HasValue || itemId <= 0 ? "" : $" AND do_d.ItemId = {itemId}"), new SqlParameter("@status", status ?? "")).ToList();
 
         var itemData = _db.ReportByItemSales.FromSqlRaw(@"SELECT im.Initial, im.[Name], 

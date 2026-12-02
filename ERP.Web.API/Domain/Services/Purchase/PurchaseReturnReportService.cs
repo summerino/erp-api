@@ -32,7 +32,7 @@ public class PurchaseReturnReportService : IPurchaseReturnReportService
 	                            WHEN 'CLS' THEN 'Ditutup' END AS [Status]
                             FROM Purchasing.vwPurchaseReturnHeader pr
                             LEFT JOIN Purchasing.vwPurchaseReturnDetail pr_d ON pr.Code = pr_d.Code" +
-                                                (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE pr.Mark != 'V'" : " WHERE pr.Mark = @status") +
+                                                (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE pr.Mark != 'V'" : " WHERE pr.Mark = @status ") +
                                                 @" GROUP BY pr.[Date], pr.Code, pr.SupCode, pr.SupName, 
                             pr.DPP, pr.TaxAmount, pr.ExemptTaxAmount, pr.Total, pr.[Type], pr.Mark", new SqlParameter("@status", status ?? "")).ToList();
 

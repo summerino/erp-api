@@ -22,8 +22,8 @@ public class SMReportService : ISMReportService
 		string whBeginDate, whStartDate = "";
         if (!string.IsNullOrEmpty(startDate))
         {
-	        whBeginDate = "WHERE [Date] < @startDate";
-	        whStartDate = "AND [Date] >= @startDate";
+	        whBeginDate = "WHERE [Date] < @startDate ";
+	        whStartDate = "AND [Date] >= @startDate ";
         }
         else
         {
@@ -33,15 +33,15 @@ public class SMReportService : ISMReportService
         string whEndDate = "", whSmEndDate = "";
         if (!string.IsNullOrEmpty(endDate))
         {
-	        whEndDate = "AND [Date] <= @endDate";
-	        whSmEndDate = "AND sm.[Date] <= @endDate";
+	        whEndDate = "AND [Date] <= @endDate ";
+	        whSmEndDate = "AND sm.[Date] <= @endDate ";
         }
 
         string whWarehouse = "", whSmWarehouse = "";
         if (!string.IsNullOrEmpty(whCode))
         {
-	        whWarehouse = "AND WarehouseCode = @whCode";
-	        whSmWarehouse = "AND sm.WarehouseCode = @whCode";
+	        whWarehouse = "AND WarehouseCode = @whCode ";
+	        whSmWarehouse = "AND sm.WarehouseCode = @whCode ";
         }
         
         string whItem = "", whSmItem = "";

@@ -31,7 +31,7 @@ public class SalesOrderReportService : ISalesOrderReportService
                             LEFT JOIN Sales.vwSalesOrderDetail so_d ON so_d.Code = so.Code
                             WHERE so.FromDirectInvoice = 0" +
                             (salesId.HasValue ? $" AND so.SalesBy = {salesId.Value}" : "") +
-                            (string.IsNullOrEmpty(status) ? " AND so.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND so.Mark NOT IN ('V', 'OL')" : " AND so.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? " AND so.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND so.Mark NOT IN ('V', 'OL')" : " AND so.Mark = @status ") +
                             " GROUP BY so.[Date], so.Code, so.SalesInitial, so.SalesName, so.CustCode, so.CustName, so.Mark", new SqlParameter("@status", status ?? "")).ToList();
 
         var soDetailData = _db.ReportByDetailSOs.FromSqlRaw(@"SELECT so.[Date], so.Code, 
@@ -56,7 +56,7 @@ public class SalesOrderReportService : ISalesOrderReportService
                             LEFT JOIN Inventory.Item im ON im.Id = so_d.ItemId
                             LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId
                             WHERE so.FromDirectInvoice = 0" +
-                            (string.IsNullOrEmpty(status) ? " AND so.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND so.Mark NOT IN ('V', 'OL')" : " AND so.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? " AND so.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND so.Mark NOT IN ('V', 'OL')" : " AND so.Mark = @status ") +
                             (salesId.HasValue ? $" AND so.SalesBy = {salesId.Value}" : "") +
                             (!itemId.HasValue || itemId <= 0 ? "" : $" AND so_d.ItemId = {itemId}") +
                             @" UNION
@@ -84,7 +84,7 @@ public class SalesOrderReportService : ISalesOrderReportService
                             LEFT JOIN Inventory.Item im ON im.Id = so_d.ItemId
                             LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId
                             WHERE so.FromDirectInvoice = 0" +
-                            (string.IsNullOrEmpty(status) ? " AND so.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND so.Mark NOT IN ('V', 'OL')" : " AND so.Mark = @status") +
+                            (string.IsNullOrEmpty(status) ? " AND so.Mark <> 'OL'" : status.Replace("'", "''").Equals("NV") ? " AND so.Mark NOT IN ('V', 'OL')" : " AND so.Mark = @status ") +
                             (salesId.HasValue ? $" AND so.SalesBy = {salesId.Value}" : "") +
                             (!itemId.HasValue || itemId <= 0 ? "" : $" AND so_d.ItemId = {itemId}"), new SqlParameter("@status", status ?? "")).ToList();
 

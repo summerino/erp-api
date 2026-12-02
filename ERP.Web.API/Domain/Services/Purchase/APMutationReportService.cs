@@ -27,18 +27,18 @@ public class APMutationReportService : IAPMutationReportService
         string whEndDate = "", whBbEndDate = "", whRcvEndDate = "", whCbEndDate = "";
         if (!string.IsNullOrEmpty(endDate))
         {
-            whEndDate = "AND inv.[Date] <= @endDate";
-            whBbEndDate = "AND [Date] <= @endDate";
-            whRcvEndDate = "AND rcv.[Date] <= @endDate";
-            whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate";
+            whEndDate = "AND inv.[Date] <= @endDate ";
+            whBbEndDate = "AND [Date] <= @endDate ";
+            whRcvEndDate = "AND rcv.[Date] <= @endDate ";
+            whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate ";
         }
         
         string whSup = "", whBbSup = "", whRcvSup = "";
         if (!string.IsNullOrWhiteSpace(supCode))
         {
-            whSup = "AND inv.SupCode = @supCode";
-            whBbSup = "AND SupCode = @supCode";
-            whRcvSup = "AND rcv.SupCode = @supCode";
+            whSup = "AND inv.SupCode = @supCode ";
+            whBbSup = "AND SupCode = @supCode ";
+            whRcvSup = "AND rcv.SupCode = @supCode ";
         }
 
         var whStatus = status switch

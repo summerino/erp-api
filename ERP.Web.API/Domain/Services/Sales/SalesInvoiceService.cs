@@ -661,12 +661,12 @@ public class SalesInvoiceService : GeneralService<SalesInvoiceHeader>, ISalesInv
     private void RestoreCreditUsed(string transCode, string custCode)
     {
         var prevAmount = Db.SalesInvoiceHeaders.AsNoTracking().FirstOrDefault(x => x.Code.Equals(transCode))?.Total;
-        string query = $"update General.Customer set CreditUsed= (CreditUsed + {prevAmount}) where code = @custCode";
+        string query = $"update General.Customer set CreditUsed= (CreditUsed + {prevAmount}) where code = @custCode ";
         Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     private void UpdateCreditUsed(string custCode, decimal total)
     {
-        string query = $"update General.Customer set CreditUsed= (CreditUsed - {total}) where code = @custCode";
+        string query = $"update General.Customer set CreditUsed= (CreditUsed - {total}) where code = @custCode ";
         Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     #endregion
