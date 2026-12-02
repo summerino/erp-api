@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
 using BoldReports.Web;
 using BoldReports.Web.ReportViewer;
@@ -16,11 +17,13 @@ public class ReportViewerController : ControllerBase, IReportController
     private readonly IClaimService _claim;
     private readonly IMemoryCache _cache;
     private readonly IWebHostEnvironment _env;
+    private readonly IConfiguration _config;
     private Dictionary<string, object> _jsonArray;
 
     public ReportViewerController(ITenantService tenant, IClaimService claim,
-        IMemoryCache cache, IWebHostEnvironment env)
+        IMemoryCache cache, IWebHostEnvironment env, IConfiguration config)
     {
+        _config = config;
         _tenant = tenant;
         _claim = claim;
         _cache = cache;
@@ -64,15 +67,17 @@ public class ReportViewerController : ControllerBase, IReportController
             if (tenant != null)
             {
                 // Re-define data source connection string
+                var cs = new SqlConnectionStringBuilder(
+                    tenant.ConnectionString(_config.GetConnectionString("CatalogConnection")));
                 var datasources = ReportHelper.GetDataSources(_jsonArray, this, _cache, true);
                 foreach (DataSourceInfo item in datasources)
                 {
                     var dataSourceCredentials = new DataSourceCredentials
                     {
                         Name = item.DataSourceName,
-                        UserId = tenant.ServerUserId,
-                        Password = tenant.ServerPassword,
-                        ConnectionString = $"Data Source={tenant.ServerName};Initial Catalog={tenant.DatabaseName};TrustServerCertificate=True;Application Name=ERP",
+                        UserId = cs.UserID,
+                        Password = cs.Password,
+                        ConnectionString = $"Data Source={cs.DataSource};Initial Catalog={cs.InitialCatalog};TrustServerCertificate=True;Application Name=ERP",
                         IntegratedSecurity = false
                     };
 

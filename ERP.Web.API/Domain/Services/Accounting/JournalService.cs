@@ -53,7 +53,7 @@ public class JournalService : IJournalService
 
         var optionsBuilder = new DbContextOptionsBuilder<TenantContext>();
         optionsBuilder.UseSqlServer(
-            $"Server={tenant.ServerName};Database={tenant.DatabaseName};User Id={tenant.ServerUserId};Password={tenant.ServerPassword};MultipleActiveResultSets=True;TrustServerCertificate=True;Command Timeout=1000;Application Name=ERP");
+            tenant.ConnectionString(catalogCtx.Database.GetConnectionString()));
 
         await using var tenantCtx = new TenantContext(optionsBuilder.Options, catalogCtx, _claim);
 

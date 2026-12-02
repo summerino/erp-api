@@ -1,5 +1,6 @@
 ﻿using System.Data;
-using System.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Microsoft.Reporting.NETCore;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces;
@@ -50,7 +51,7 @@ EXEC sp_get_do_multi_print_data '{string.Join(",", codes)}';",
 
         // Populate DataSet
         var ds = new DataSet();
-        using var cn = new SqlConnection($"Server={tenant.ServerName};Database={tenant.DatabaseName};User Id={tenant.ServerUserId};Password={tenant.ServerPassword};MultipleActiveResultSets=True;TrustServerCertificate=True;Application Name=ERP");
+        using var cn = new SqlConnection(tenant.ConnectionString(_catalogCtx.Database.GetConnectionString()));
         cn.Open();
 
         using var da = new SqlDataAdapter(query, cn);

@@ -36,7 +36,7 @@ public class ShardingService : IShardingService
             {
                 var optionsBuilder = new DbContextOptionsBuilder<TenantContext>();
                 optionsBuilder.UseSqlServer(
-                    $"Server={tenant.ServerName};Database={tenant.DatabaseName};User Id={tenant.ServerUserId};Password={tenant.ServerPassword};MultipleActiveResultSets=True;TrustServerCertificate=True;Command Timeout=1000;Application Name=ERP");
+                    tenant.ConnectionString(_catalogCtx.Database.GetConnectionString()));
 
                 var tenantCtx = new TenantContext(optionsBuilder.Options, _catalogCtx, _claim);
                 await tenantCtx.Database.MigrateAsync();
