@@ -74,7 +74,7 @@ public class AuthService : IAuthService
 
         // Get user information details
         var tenantUser = tenantCtx.Users.FirstOrDefault(x => x.CatalogUserId == catalogUser.Id);
-        if (tenantUser.IsLoggedIn)
+        if (tenantUser.IsLoggedIn && !_jwtConfig.IsShared(tenantUser.Username))
         {
             if ((DateTime.Now - tenantUser.LastLogin.GetValueOrDefault()).TotalMinutes < _jwtConfig.ExpiresInMinute)
             {

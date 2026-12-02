@@ -22,6 +22,8 @@ services:
       Cors__AllowedOrigins: ${CORS_ALLOWED_ORIGINS:-}
       SyncfusionLic: ${SYNCFUSION_LICENSE:-}
       BoldLic: ${BOLD_LICENSE:-}
+      Demo__Username: ${DEMO_USERNAME:-}
+      Demo__Password: ${DEMO_PASSWORD:-}
     ports: ["8080:8080"]
     depends_on:
       db: { condition: service_healthy }

@@ -66,6 +66,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Configure JwtSetting
 builder.Services.Configure<JwtConfig>(builder.Configuration.GetSection("JwtConfig"));
+builder.Services.PostConfigure<JwtConfig>(c => c.SharedUsername = builder.Configuration["Demo:Username"]);
 
 // Configure CORS options
 builder.Services.AddCors(options =>
@@ -395,6 +396,14 @@ using (var scope = app.Services.CreateScope())
     // Tenant db migrations in sharding service
     var shardingService = scope.ServiceProvider.GetRequiredService<IShardingService>();
     await shardingService.ApplyMigrationAsync();
+
+    // Public demo login, only when Demo__Username is set
+    if (!string.IsNullOrEmpty(builder.Configuration["Demo:Username"]))
+        await DemoSeed.RunAsync(
+            scope.ServiceProvider.GetRequiredService<CatalogContext>(),
+            scope.ServiceProvider.GetRequiredService<IClaimService>(),
+            builder.Configuration["Demo:Username"],
+            builder.Configuration["Demo:Password"]);
 }
 
 // Initialize configuration for swift
