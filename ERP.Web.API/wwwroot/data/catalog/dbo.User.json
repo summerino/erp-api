@@ -1,1 +1,8 @@
-﻿[{"Id":"681432D4-35AA-4D84-9055-227F7AA3ABA2","TenantId":1,"Username":"admin","Password":"AQAAAAEAACcQAAAAEIotq3TyHIwxrcumRMMPQDT79zPk0wL68YWDMei59gGEXjZnyUlUieGHzOFNJLQKOA=="}]
+[
+  {
+    "Id": "681432D4-35AA-4D84-9055-227F7AA3ABA2",
+    "TenantId": 1,
+    "Username": "admin",
+    "Password": "AQAAAAIAAYagAAAAEGdViL0B505ATwLenuGTM/F8/V9QNF4snMd0GKNo6g0VOMX1KPYjVflyMyrEX+/O0A=="
+  }
+]
