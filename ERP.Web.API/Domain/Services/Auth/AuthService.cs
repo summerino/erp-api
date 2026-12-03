@@ -68,13 +68,13 @@ public class AuthService : IAuthService
 
         // Configure tenant context db
         var contextOptions = new DbContextOptionsBuilder<TenantContext>()
-            .UseSqlServer($"Server={tenant.ServerName};Database={tenant.DatabaseName};User Id={tenant.ServerUserId};Password={tenant.ServerPassword};MultipleActiveResultSets=True;TrustServerCertificate=True;Command Timeout=1000;Application Name=ERP")
+            .UseSqlServer(tenant.ConnectionString(_catalogCtx.Database.GetConnectionString()))
             .Options;
         var tenantCtx = new TenantContext(contextOptions, _catalogCtx, _claim);
 
         // Get user information details
         var tenantUser = tenantCtx.Users.FirstOrDefault(x => x.CatalogUserId == catalogUser.Id);
-        if (tenantUser.IsLoggedIn)
+        if (tenantUser.IsLoggedIn && !_jwtConfig.IsShared(tenantUser.Username))
         {
             if ((DateTime.Now - tenantUser.LastLogin.GetValueOrDefault()).TotalMinutes < _jwtConfig.ExpiresInMinute)
             {

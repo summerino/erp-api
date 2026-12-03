@@ -66,16 +66,22 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Configure JwtSetting
 builder.Services.Configure<JwtConfig>(builder.Configuration.GetSection("JwtConfig"));
+builder.Services.PostConfigure<JwtConfig>(c => c.SharedUsername = builder.Configuration["Demo:Username"]);
 
 // Configure CORS options
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(
-        builder =>
+        policy =>
         {
-            builder.AllowAnyOrigin()
-                .AllowAnyHeader()
-                .AllowAnyMethod();
+            // Comma-separated, e.g. Cors__AllowedOrigins=https://you.github.io. Unset = any origin (local dev).
+            var origins = builder.Configuration["Cors:AllowedOrigins"]?
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (origins is { Length: > 0 })
+                policy.WithOrigins(origins);
+            else
+                policy.AllowAnyOrigin();
+            policy.AllowAnyHeader().AllowAnyMethod();
         });
 });
 
@@ -367,6 +373,37 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// On the public demo, the shared login and the seeded admin may read and create, but not delete/void, close, or change users, roles and settings.
+// shortcut: route list covers endpoints that skip the per-role action check (or that the demo role may use but must not, like creating users and storing report SQL); drop it once every write action checks permissions server-side.
+var demoUsername = builder.Configuration["Demo:Username"];
+if (!string.IsNullOrEmpty(demoUsername))
+{
+    app.Use(async (ctx, next) =>
+    {
+        var user = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                   ?? ctx.User.FindFirst("sub")?.Value;
+        if ((user == demoUsername || user == "admin") && IsBlockedForDemo(ctx.Request))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsJsonAsync(new { success = false, message = "This action is disabled in the demo." });
+            return;
+        }
+        await next();
+    });
+}
+
+static bool IsBlockedForDemo(HttpRequest request)
+{
+    if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method))
+        return false;
+    var path = request.Path.Value?.ToLowerInvariant() ?? "";
+    bool Under(string root) => path == root || path.StartsWith(root + "/");
+    return HttpMethods.IsDelete(request.Method)
+           || path.Contains("/close/")
+           || path.Contains("change-password")
+           || Under("/user") || Under("/role") || Under("/company-profile") || Under("/system-parameter") || Under("/dynamic-report-template");
+}
+
 // Register Syncfusion license
 SyncfusionLicenseProvider.RegisterLicense(builder.Configuration["SyncfusionLic"]);
 
@@ -375,9 +412,17 @@ BoldLicenseProvider.RegisterLicense(builder.Configuration["BoldLic"]);
 
 app.MapControllers();
 
-// Db migrations
-using (var scope = app.Services.CreateScope())
+// Liveness + DB reachability, used by the frontend's "waking up server" screen and host health checks.
+app.MapGet("/health", async (CatalogContext db) =>
+        await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503))
+    .AllowAnonymous();
+
+// Db migrations. A paused Azure SQL serverless DB answers 40613 while it resumes (up to about a minute), so retry.
+for (var attempt = 1; ; attempt++)
+try
 {
+    using var scope = app.Services.CreateScope();
+
     // Catalog db migrations
     var catalogService = scope.ServiceProvider.GetRequiredService<ICatalogMigrationService>();
     await catalogService.ApplyMigrationAsync();
@@ -385,6 +430,19 @@ using (var scope = app.Services.CreateScope())
     // Tenant db migrations in sharding service
     var shardingService = scope.ServiceProvider.GetRequiredService<IShardingService>();
     await shardingService.ApplyMigrationAsync();
+
+    // Public demo login, only when Demo__Username is set
+    if (!string.IsNullOrEmpty(builder.Configuration["Demo:Username"]))
+        await DemoSeed.RunAsync(
+            scope.ServiceProvider.GetRequiredService<CatalogContext>(),
+            scope.ServiceProvider.GetRequiredService<IClaimService>(),
+            builder.Configuration["Demo:Username"],
+            builder.Configuration["Demo:Password"]);
+    break;
+}
+catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 40613 && attempt < 12)
+{
+    await Task.Delay(TimeSpan.FromSeconds(10));
 }
 
 // Initialize configuration for swift

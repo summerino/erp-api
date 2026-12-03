@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Sales;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Sales
@@ -33,10 +34,10 @@ namespace ERP.Web.API.Domain.Services.Sales
                         LEFT JOIN Inventory.Item im ON im.Id = dlv_d.ItemId
                         LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId" +
                         (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NAPR") ? " WHERE dp_h.Mark = 'A' AND dp_h.ApprovedBy IS NULL" :
-                        status.Replace("'", "''").Equals("APR") ? " WHERE dp_h.Mark = 'A' AND dp_h.ApprovedBy IS NOT NULL" : $" WHERE dp_h.Mark = '{status.Replace("'", "''")}'") +
+                        status.Replace("'", "''").Equals("APR") ? " WHERE dp_h.Mark = 'A' AND dp_h.ApprovedBy IS NOT NULL" : " WHERE dp_h.Mark = @status ") +
                         @" GROUP BY dp_h.[Date], dp_h.Code, dp_h.WarehouseCode, dp_h.WarehouseInitial, so_h.CustCode,
                         im.Initial, im.[Name], ic.Id, ic.Initial,
-                        dlv_d.UnitId, dlv_d.UnitName, dp_h.Mark").ToList();
+                        dlv_d.UnitId, dlv_d.UnitName, dp_h.Mark", new SqlParameter("@status", status ?? "")).ToList();
 
             var dpDetailData = _db.ReportByDetailDPs.FromSqlRaw(@"SELECT dp_h.[Date], dp_h.Code, dp_h.WarehouseCode, dp_h.WarehouseInitial,
                             dp_d.TransCode, 'Normal' AS [Type], so_h.CustCode, so_h.CustName, so_h.SalesName,

@@ -3,6 +3,7 @@ using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Entity.Purchase;
 using ERP.Web.API.Domain.Interfaces.Purchase;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Purchase
@@ -23,9 +24,9 @@ namespace ERP.Web.API.Domain.Services.Purchase
 			string whEndDate = "", whCbEndDate = "", whDmEndDate = "";
 			if (!string.IsNullOrEmpty(endDate))
 			{
-				whEndDate = $"AND [Date] <= '{endDate.Replace("'", "''")}'";
-				whCbEndDate = $"AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= '{endDate.Replace("'", "''")}'";
-				whDmEndDate = $"AND dm.[Date] <= '{endDate.Replace("'", "''")}'";
+				whEndDate = "AND [Date] <= @endDate ";
+				whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate ";
+				whDmEndDate = "AND dm.[Date] <= @endDate ";
 			}
 			
 			var cardData = _db.ReportByAPCards.FromSqlRaw(
@@ -69,8 +70,8 @@ namespace ERP.Web.API.Domain.Services.Purchase
 					LEFT JOIN Purchasing.PurchaseInvoiceHeader inv ON inv.Code = pi_dm.InvCode
 					WHERE dm.Mark NOT IN ('V', 'PP') {whDmEndDate}
 				) dt
-				WHERE dt.SupCode = '{supCode.Replace("'", "''")}'
-				ORDER BY dt.[Date], dt.Sort").ToList();
+				WHERE dt.SupCode = @supCode
+				ORDER BY dt.[Date], dt.Sort", new SqlParameter("@endDate", endDate ?? ""), new SqlParameter("@supCode", supCode ?? "")).ToList();
 
 			if (!string.IsNullOrEmpty(startDate))
             {

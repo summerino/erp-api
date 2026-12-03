@@ -2,6 +2,7 @@
 using ERP.Entity.Accounting;
 using ERP.Entity.SQLQuery;
 using ERP.Web.API.Domain.Interfaces.Accounting;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Accounting;
@@ -31,8 +32,8 @@ public class JournalReportService : IJournalReportService
             if (!string.IsNullOrEmpty(vouFrom))
             {
                 wh += (rptBy.ToUpper() == "N")
-                    ? $"WHERE Code LIKE '{vouFrom.Replace("'", "''")}%'"
-                    : $"WHERE Code = '{vouFrom.Replace("'", "''")}'";
+                    ? "WHERE Code LIKE @vouFrom + '%'"
+                    : "WHERE Code = @vouFrom ";
             }
 
             cteName = "cte_det_filter_c";
@@ -56,16 +57,16 @@ public class JournalReportService : IJournalReportService
                                 SELECT *
                                 FROM (
                                     SELECT *
-                                    FROM cte_jur_src_final WHERE RefCode1 LIKE '{vouFrom.Replace("'", "''")}%'
+                                    FROM cte_jur_src_final WHERE RefCode1 LIKE @vouFrom + '%'
                                     UNION
                                     SELECT *
-                                    FROM cte_jur_src_final WHERE RefCode2 LIKE '{vouFrom.Replace("'", "''")}%'
+                                    FROM cte_jur_src_final WHERE RefCode2 LIKE @vouFrom + '%'
                                     UNION
                                     SELECT *
-                                    FROM cte_jur_src_final WHERE RefCode3 LIKE '{vouFrom.Replace("'", "''")}%'
+                                    FROM cte_jur_src_final WHERE RefCode3 LIKE @vouFrom + '%'
                                     UNION
                                     SELECT *
-                                    FROM cte_jur_src_final WHERE RefCode4 LIKE '{vouFrom.Replace("'", "''")}%'
+                                    FROM cte_jur_src_final WHERE RefCode4 LIKE @vouFrom + '%'
                                 ) TBB
                                 WHERE TBB.Code = TBA.Code
                             )
@@ -80,6 +81,10 @@ public class JournalReportService : IJournalReportService
                 FROM {cteName}
                 ORDER BY {sortBy},[Group],sort_dc,CoaCode";
 
-        return _db.ReportJournalResults.FromSqlRaw(sql).ToList();
+        // @sj* match SourceJournalQuery.BuildQuery placeholders
+        SqlParameter[] parameters = [new("@vouFrom", vouFrom ?? ""), new("@sjDateFrom", dateFrom ?? ""), new("@sjDateTo", dateTo ?? ""),
+            new("@sjCoaCode", coaCode ?? ""), new("@sjSrc", src ?? "")];
+
+        return _db.ReportJournalResults.FromSqlRaw(sql, parameters).ToList();
     }
 }

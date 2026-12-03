@@ -1,1 +1,15 @@
-﻿[{"Id":1,"CatalogTenantId":1,"Name":"Sahassa Panca Manunggal","Address1":"Mayapada Tower 1, 11th floor","Address2":"Jl. Jend. Sudirman Kav. 28","City":"Jakarta Selatan","Zip":"12920","Phone":"021 - 52897421","Fax":"021 - 52897399","NPWP":null,"PKPDate":null}]
+[
+  {
+    "Id": 1,
+    "CatalogTenantId": 1,
+    "Name": "PT Nusantara Demo Trading",
+    "Address1": "Jl. Contoh Raya No. 1",
+    "Address2": "Kawasan Bisnis Demo",
+    "City": "Jakarta",
+    "Zip": "10110",
+    "Phone": "021-0000000",
+    "Fax": null,
+    "NPWP": null,
+    "PKPDate": null
+  }
+]

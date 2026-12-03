@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.Data.SqlClient;
 
 namespace ERP.Entity.Catalog;
 
@@ -32,4 +33,24 @@ public class Tenant
     [Required]
     [StringLength(128)]
     public string ServerPassword { get; set; }
+
+    // An empty ServerName means the tenant DB lives on the catalog's server and uses its login,
+    // so single-server deployments keep no credentials in the Tenant table.
+    public string ConnectionString(string catalogConnection)
+    {
+        var cs = string.IsNullOrWhiteSpace(ServerName)
+            ? new SqlConnectionStringBuilder(catalogConnection)
+            : new SqlConnectionStringBuilder
+            {
+                DataSource = ServerName,
+                UserID = ServerUserId,
+                Password = ServerPassword,
+                MultipleActiveResultSets = true,
+                TrustServerCertificate = true,
+                ApplicationName = "ERP"
+            };
+        cs.InitialCatalog = DatabaseName;
+        cs.CommandTimeout = 1000;
+        return cs.ConnectionString;
+    }
 }

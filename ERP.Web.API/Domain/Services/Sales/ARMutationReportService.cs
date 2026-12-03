@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using ERP.Common.Extensions;
 using ERP.Common.Models;
 using ERP.Entity;
@@ -27,18 +28,18 @@ public class ARMutationReportService : IARMutationReportService
         string whEndDate = "", whBbEndDate = "",whDoEndDate = "", whCbEndDate = "";
         if (!string.IsNullOrEmpty(endDate))
         {
-            whEndDate = $"AND inv.[Date] <= '{endDate.Replace("'", "''")}'";
-            whBbEndDate = $"AND [Date] <= '{endDate.Replace("'", "''")}'";
-            whDoEndDate = $"AND dlv.[Date] <= '{endDate.Replace("'", "''")}'";
-            whCbEndDate = $"AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= '{endDate.Replace("'", "''")}'";
+            whEndDate = "AND inv.[Date] <= @endDate ";
+            whBbEndDate = "AND [Date] <= @endDate ";
+            whDoEndDate = "AND dlv.[Date] <= @endDate ";
+            whCbEndDate = "AND ISNULL(cb_h.ChequeDate, cb_h.[Date]) <= @endDate ";
         }
         
         string whCust = "", whBbCust = "", whDoCust = "";
         if (!string.IsNullOrWhiteSpace(custCode))
         {
-            whCust = $"AND inv.CustCode = '{custCode.Replace("'", "''")}'";
-            whBbCust = $"AND CustCode = '{custCode.Replace("'", "''")}'";
-            whDoCust = $"AND dlv.CustCode = '{custCode.Replace("'", "''")}'";
+            whCust = "AND inv.CustCode = @custCode ";
+            whBbCust = "AND CustCode = @custCode ";
+            whDoCust = "AND dlv.CustCode = @custCode ";
         }
 
         string whSales = "", whBbSales = "";
@@ -116,19 +117,19 @@ public class ARMutationReportService : IARMutationReportService
             ), cte_cb_begin_calc AS (
 	            SELECT TransCode, SUM(TransAmount) AS sum_cb_amount
 	            FROM cte_cb_src
-	            WHERE [Date] < '{startDate.Replace("'", "''")}'
+	            WHERE [Date] < @startDate
 	            GROUP BY TransCode
             ), cte_cb_calc AS (
 	            SELECT TransCode, SUM(TransAmount) AS sum_cb_amount
 	            FROM cte_cb_src
-	            WHERE [Date] >= '{startDate.Replace("'", "''")}'
+	            WHERE [Date] >= @startDate
 	            GROUP BY TransCode
             ), cte_ar_all AS (
 	            SELECT ar.*,
 		            ISNULL(cb_b.sum_cb_amount, 0) AS cb_begin_amount,
-		            CASE WHEN ar.[Date] < '{startDate.Replace("'", "''")}' THEN ar.Total - ISNULL(cb_b.sum_cb_amount, 0)
+		            CASE WHEN ar.[Date] < @startDate THEN ar.Total - ISNULL(cb_b.sum_cb_amount, 0)
 			            ELSE 0 END AS BeginningBalance,
-		            CASE WHEN ar.[Date] >= '{startDate.Replace("'", "''")}' THEN ar.Total
+		            CASE WHEN ar.[Date] >= @startDate THEN ar.Total
 			            ELSE 0 END AS TransAmount,
 		            ISNULL(cb.sum_cb_amount, 0) AS PaidAmount
 	            FROM cte_ar_src ar
@@ -141,6 +142,9 @@ public class ARMutationReportService : IARMutationReportService
 	                BeginningBalance + TransAmount - PaidAmount AS EndingBalance
                 FROM cte_ar_all
             )";
+
+        // fresh instances per command; caller-controlled values must never be pasted into SQL text
+        SqlParameter[] Params() => [new("@startDate", startDate), new("@endDate", endDate ?? ""), new("@custCode", custCode ?? "")];
 
         if (type == 2)
         {
@@ -160,7 +164,7 @@ public class ARMutationReportService : IARMutationReportService
 			) ar
             LEFT JOIN General.Customer c
 	            ON c.Code = ar.Code
-			ORDER BY ar.Code").ToList();
+			ORDER BY ar.Code", Params()).ToList();
             
             custData.Add(new ReportByCustomerMutation
             {
@@ -183,7 +187,7 @@ public class ARMutationReportService : IARMutationReportService
 	            ON sls.Id = ar.SalesBy
             LEFT JOIN General.Customer c
 	            ON c.Code = ar.CustCode {whStatus}
-			ORDER BY ar.Code").ToList();
+			ORDER BY ar.Code", Params()).ToList();
         
         data.Add(new ReportByDeliveryARMutation
         {

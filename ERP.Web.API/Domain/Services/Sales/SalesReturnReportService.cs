@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Sales;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Sales;
@@ -30,9 +31,9 @@ public class SalesReturnReportService : ISalesReturnReportService
                                 WHEN 'CLS' THEN 'Ditutup' END AS [Status]
                             FROM Sales.vwSalesReturnHeader sr
                             LEFT JOIN Sales.vwSalesReturnDetail sr_d ON sr_d.Code = sr.Code" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE sr.Mark != 'V'" : $" WHERE sr.Mark = '{status.Replace("'", "''")}'") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE sr.Mark != 'V'" : " WHERE sr.Mark = @status ") +
                             (salesId.HasValue ? string.IsNullOrEmpty(status) ? $" WHERE sr.SalesBy = {salesId.Value}" : $" AND sr.SalesBy = {salesId.Value}" : "") +
-                            " GROUP BY sr.[Date], sr.Code, sr.SalesInitial, sr.SalesName, sr.CustCode, sr.CustName, sr.Mark, sr.[Type]").ToList();
+                            " GROUP BY sr.[Date], sr.Code, sr.SalesInitial, sr.SalesName, sr.CustCode, sr.CustName, sr.Mark, sr.[Type]", new SqlParameter("@status", status ?? "")).ToList();
 
         var srDetailData = _db.ReportByDetailSRs.FromSqlRaw(@"SELECT sr.[Date], sr.Code,
                             sr.SalesInitial, sr.SalesName, sr.CustCode,sr.CustName,
@@ -58,9 +59,9 @@ public class SalesReturnReportService : ISalesReturnReportService
                             LEFT JOIN Inventory.Item im ON im.Id = sr_d.ItemId
                             LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId
                             LEFT JOIN Inventory.Warehouse wh ON wh.Code = sr.WarehouseCode" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE sr.Mark != 'V'" : $" WHERE sr.Mark = '{status.Replace("'", "''")}'") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("NV") ? " WHERE sr.Mark != 'V'" : " WHERE sr.Mark = @status ") +
                             (!itemId.HasValue || itemId <= 0 ? "" : string.IsNullOrEmpty(status) ? $" WHERE sr_d.ItemId = {itemId}" : $" AND sr_d.ItemId = {itemId}") +
-                            (salesId.HasValue ? string.IsNullOrEmpty(status) && (!itemId.HasValue || itemId <= 0) ? $" WHERE sr.SalesBy = {salesId.Value}" : $" AND sr.SalesBy = {salesId.Value}" : "")).ToList();
+                            (salesId.HasValue ? string.IsNullOrEmpty(status) && (!itemId.HasValue || itemId <= 0) ? $" WHERE sr.SalesBy = {salesId.Value}" : $" AND sr.SalesBy = {salesId.Value}" : ""), new SqlParameter("@status", status ?? "")).ToList();
 
         var itemData = _db.ReportByItemSales.FromSqlRaw(@"SELECT im.Initial, im.[Name], 
                             ic.Id AS CategoryId, ic.Initial AS CategoryInitial,

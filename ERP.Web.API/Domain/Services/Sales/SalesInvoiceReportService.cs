@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Sales;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Sales;
@@ -30,7 +31,7 @@ public class SalesInvoiceReportService : ISalesInvoiceReportService
                             LEFT JOIN Sales.vwSalesDeliveryHeader dlv ON inv_d.DOCode = dlv.Code
                             LEFT JOIN Sales.vwSalesDeliveryDetail dlv_d ON dlv.Code = dlv_d.Code
                             LEFT JOIN Sales.vwSalesOrderHeader so ON so.Code = inv.SOCode" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : $" WHERE inv.Mark = '{status.Replace("'", "''")}'") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status ") +
                             (salesId.HasValue ? string.IsNullOrEmpty(status) ? $" WHERE so.SalesBy = {salesId.Value}" : $" AND so.SalesBy = {salesId.Value}" : "" ) +
                             @" GROUP BY inv.[Date], inv.DueDate, inv.Code, inv.SOCode, inv.SalesInitial, inv.SalesName, inv.CustCode, inv.CustName, inv.Mark)
                             SELECT ch.[Date], ch.DueDate, ch.Code, 
@@ -39,7 +40,7 @@ public class SalesInvoiceReportService : ISalesInvoiceReportService
                             SUM(ch.Disc) AS Disc, SUM(ch.DiscHeader) AS DiscHeader, SUM(ch.DPP) AS DPP,
                             SUM(ch.TaxAmount) AS TaxAmount, SUM(ch.ExemptTaxAmount) AS ExemptTaxAmount, SUM(ch.Total) AS Total, ch.[Status]
                             FROM cte_header ch
-                            GROUP BY ch.[Date], ch.DueDate, ch.Code, ch.OrderCode, ch.SalesInitial, ch.SalesName, ch.CustCode, ch.CustName, ch.[Status]").ToList();
+                            GROUP BY ch.[Date], ch.DueDate, ch.Code, ch.OrderCode, ch.SalesInitial, ch.SalesName, ch.CustCode, ch.CustName, ch.[Status]", new SqlParameter("@status", status ?? "")).ToList();
 
         var siDetailData = _db.ReportByDetailSIs.FromSqlRaw(@"WITH cte_detail_si AS (SELECT inv.[Date], inv.DueDate, inv.Code,
                             so.SalesInitial, so.SalesName, inv.CustCode,inv.CustName,
@@ -71,7 +72,7 @@ public class SalesInvoiceReportService : ISalesInvoiceReportService
                             LEFT JOIN Sales.vwSalesOrderHeader so ON so.Code = inv.SOCode
                             LEFT JOIN Inventory.Item im ON im.Id = dlv_d.ItemId
                             LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : $" WHERE inv.Mark = '{status.Replace("'", "''")}'") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status ") +
                             (salesId.HasValue ? string.IsNullOrEmpty(status) ? $" WHERE so.SalesBy = {salesId.Value}" : $" AND so.SalesBy = {salesId.Value}" : "") +
                             (!itemId.HasValue || itemId <= 0 ? "" : string.IsNullOrEmpty(status) && !salesId.HasValue ? $" WHERE dlv_d.ItemId = {itemId}" : $" AND dlv_d.ItemId = {itemId}") +
                             @" UNION
@@ -99,11 +100,11 @@ public class SalesInvoiceReportService : ISalesInvoiceReportService
                             LEFT JOIN Sales.vwSalesOrderHeader so ON so.Code = inv.SOCode
                             LEFT JOIN Inventory.Item im ON im.Id = dlv_d.ItemId
                             LEFT JOIN Inventory.ItemCategory ic ON ic.Id = im.CategoryId" +
-                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : $" WHERE inv.Mark = '{status.Replace("'", "''")}'") +
+                            (string.IsNullOrEmpty(status) ? "" : status.Replace("'", "''").Equals("A") ? $" WHERE inv.Mark IN('A', 'PP', 'CMP')" : " WHERE inv.Mark = @status ") +
                             (salesId.HasValue ? string.IsNullOrEmpty(status) ? $" WHERE so.SalesBy = {salesId.Value}" : $" AND so.SalesBy = {salesId.Value}" : "") +
                             (!itemId.HasValue || itemId <= 0 ? "" : string.IsNullOrEmpty(status) && !salesId.HasValue ? $" WHERE dlv_d.ItemId = {itemId}" : $" AND dlv_d.ItemId = {itemId}") +
                             @")SELECT *FROM cte_detail_si
-                            WHERE ItemInitial IS NOT NULL").ToList();
+                            WHERE ItemInitial IS NOT NULL", new SqlParameter("@status", status ?? "")).ToList();
 
         var itemData = _db.ReportByItemSales.FromSqlRaw(@"SELECT im.Initial, im.[Name], 
                             ic.Id AS CategoryId, ic.Initial AS CategoryInitial,

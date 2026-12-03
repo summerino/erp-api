@@ -1,4 +1,5 @@
 ﻿using System.Linq.Dynamic.Core;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ERP.Common;
 using ERP.Common.Extensions;
@@ -155,10 +156,7 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
             Db.SaveChanges();
 
             // Update purchase receive to invoiced
-            Db.Database.ExecuteSqlRaw(
-                $@"UPDATE Purchasing.PurchaseReceiveHeader
-                    SET Mark='INV'
-                    WHERE Code IN ('{string.Join("','", data.Details.Select(x => x.RcvCode.Replace("'", "''")))}')");
+            SetReceiveMark("INV", data.Details.Select(x => x.RcvCode));
 
             // Update purchase order to closed if all purchase receive are invoiced
             //if (
@@ -238,10 +236,7 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
                 .ToList();
 
             // Update purchase receive mark that exists in invoice before
-            Db.Database.ExecuteSqlRaw(
-                $@"UPDATE Purchasing.PurchaseReceiveHeader
-                    SET Mark='A'
-                    WHERE Code IN ('{string.Join("','", rcvCodeList)}')");
+            SetReceiveMark("A", rcvCodeList);
 
             // Get detail data that exists in invoice before
             var delDetails = Db.PurchaseInvoiceDetails
@@ -325,10 +320,7 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
             Db.SaveChanges();
 
             // Update purchase receive to invoiced
-            Db.Database.ExecuteSqlRaw(
-                $@"UPDATE Purchasing.PurchaseReceiveHeader
-                    SET Mark='INV'
-                    WHERE Code IN ('{string.Join("','", data.Details.Select(x => x.RcvCode.Replace("'", "''")))}')");
+            SetReceiveMark("INV", data.Details.Select(x => x.RcvCode));
 
             // Check all purchase receive are invoiced
             //if (
@@ -395,15 +387,8 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
                 // Save changes
                 Db.SaveChanges();
 
-                // Get purchase receive code and join
-                var rcvCodeJoin = string.Join("','",
-                    Db.PurchaseInvoiceDetails
-                        .Where(x => x.Code == code)
-                        .Select(x => x.RcvCode.Replace("'", "''")));
-
                 // Update purchase receive to active
-                Db.Database.ExecuteSqlRaw(
-                    $"UPDATE Purchasing.PurchaseReceiveHeader SET Mark='A' WHERE Code IN ('{rcvCodeJoin}')");
+                SetReceiveMark("A", Db.PurchaseInvoiceDetails.Where(x => x.Code == code).Select(x => x.RcvCode));
 
                 // Update purchase order to partial receive or completed
                 var poMark = Db.PurchaseOrderDetails.Any(x => x.Code == data.PoCode && x.Qty > x.QtyRcv)
@@ -430,6 +415,17 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
         return result;
     }
 
+    // RcvCode values come from the request body or were stored from it, so they are bound as parameters
+    private void SetReceiveMark(string mark, IEnumerable<string> rcvCodes)
+    {
+        var codes = rcvCodes.ToList();
+        if (codes.Count == 0) return; // old SQL was IN (''), which matched nothing
+        var inList = string.Join(",", codes.Select((_, i) => $"@c{i}"));
+        Db.Database.ExecuteSqlRaw(
+            $"UPDATE Purchasing.PurchaseReceiveHeader SET Mark=@mark WHERE Code IN ({inList})",
+            codes.Select((c, i) => new SqlParameter($"@c{i}", c ?? "")).Append(new SqlParameter("@mark", mark)).ToArray());
+    }
+
     private bool IsPurchaseOrderInvalid(string poCode)
     {
         return Db.PurchaseOrderHeaders.Any(x => x.Code == poCode && !new[] { "PR", "CMP" }.Contains(x.Mark));
@@ -447,6 +443,7 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
     private void UpdateDebitMemo(PurchaseInvoiceRequest data)
     {
         var listQuery = new List<string>();
+        var listParam = new List<SqlParameter>();
         if (data.Memos.Any())
         {
             var listCodeMemo = data.Memos.Select(x => x.DebitMemoCode).ToList();
@@ -458,16 +455,18 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
                 {
                     decimal used = selectedMemo.Used + item.DebitMemoAmount;
                     string status = used == selectedMemo.Amount ? "FU" : "PU";
-                    string query = selectedMemo.Source == "dm" ? $"update Purchasing.DebitMemo set Mark = '{status}', Used = {used} where code = '{selectedMemo.Code}'" : $"update Accounting.BeginningBalanceDebitMemo set Used = {used} where code = '{selectedMemo.Code}'";
+                    string query = selectedMemo.Source == "dm" ? $"update Purchasing.DebitMemo set Mark = '{status}', Used = {used} where code = @code{listQuery.Count}" : $"update Accounting.BeginningBalanceDebitMemo set Used = {used} where code = @code{listQuery.Count}";
+                    listParam.Add(new SqlParameter($"@code{listQuery.Count}", (string)selectedMemo.Code));
                     listQuery.Add(query);
                 }
             }
-            ExecuteQuery(listQuery);
+            ExecuteQuery(listQuery, listParam);
         }
     }
     private void RestoreDebitMemo(string code)
     {
         var listQuery = new List<string>();
+        var listParam = new List<SqlParameter>();
         var usedMemo = Db.PurchaseInvoiceDebitMemos.Where(x => x.InvCode.Equals(code)).ToList();
         if (usedMemo.Any())
         {
@@ -480,11 +479,12 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
                 {
                     decimal used = selectedMemo.Used - item.DebitMemoAmount;
                     string status = used > 0 ? "PU" : "A";
-                    string query = selectedMemo.Source == "dm" ? $"update Purchasing.DebitMemo set Mark = '{status}', Used = {used} where code = '{selectedMemo.Code}'" : $"update Accounting.BeginningBalanceDebitMemo set Used = {used} where code = '{selectedMemo.Code}'";
+                    string query = selectedMemo.Source == "dm" ? $"update Purchasing.DebitMemo set Mark = '{status}', Used = {used} where code = @code{listQuery.Count}" : $"update Accounting.BeginningBalanceDebitMemo set Used = {used} where code = @code{listQuery.Count}";
+                    listParam.Add(new SqlParameter($"@code{listQuery.Count}", (string)selectedMemo.Code));
                     listQuery.Add(query);
                 }
             }
-            ExecuteQuery(listQuery);
+            ExecuteQuery(listQuery, listParam);
         }
     }
     private List<dynamic> GetListDebitMemo(List<string> listCodeMemo)
@@ -500,12 +500,13 @@ public class PurchaseInvoiceService : GeneralService<PurchaseInvoiceHeader>, IPu
 
         return dmData.Union(bbData).ToDynamicList();
     }
-    private void ExecuteQuery(List<string> listQuery)
+    // memo codes are read back from the DB, but beginning-balance memo codes are typed in by users
+    private void ExecuteQuery(List<string> listQuery, List<SqlParameter> listParam)
     {
         if (listQuery.Any())
         {
             var querys = string.Join(";", listQuery);
-            Db.Database.ExecuteSqlRaw(querys);
+            Db.Database.ExecuteSqlRaw(querys, listParam.ToArray());
         }
     }
     #endregion

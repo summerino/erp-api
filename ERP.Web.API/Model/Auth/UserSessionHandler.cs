@@ -31,12 +31,15 @@ public class UserSessionHandler : AuthorizationHandler<UserSessionRequirement>
 
         if (!string.IsNullOrWhiteSpace(currentUserId))
         {
+            var sharedUsername = _jwtConfig.SharedUsername ?? "";
             if (
                 _tenantCtx.Users
-                .Any(x => x.IsActive && x.IsLoggedIn &&
+                .Any(x => x.IsActive &&
                           x.CatalogUserId.ToString() == currentUserId &&
-                          x.TokenId == _claim.KeyToken &&
-                          EF.Functions.DateDiffMonth(x.LastLogin, DateTime.Now) < _jwtConfig.ExpiresInMinute))
+                          ((sharedUsername != "" && x.Username == sharedUsername) ||
+                           (x.IsLoggedIn &&
+                            x.TokenId == _claim.KeyToken &&
+                            EF.Functions.DateDiffMonth(x.LastLogin, DateTime.Now) < _jwtConfig.ExpiresInMinute))))
             {
                 context.Succeed(requirement);
             }

@@ -94,7 +94,7 @@ public class VisitOrderController : ControllerBase
             return Ok(new SaveResult(false, message));
 
         data.Mark = "A";
-        data.CreatedBy = 1;
+        data.CreatedBy = _claim.UserId;
         data.CreatedDate = DateTime.Now;
         data.UpdatedBy = data.CreatedBy;
         data.UpdatedDate = data.CreatedDate;
@@ -116,7 +116,7 @@ public class VisitOrderController : ControllerBase
         if (!isValid)
             return Ok(new SaveResult(false, message));
 
-        data.UpdatedBy = 1;
+        data.UpdatedBy = _claim.UserId;
         data.UpdatedDate = DateTime.Now;
 
         var result = _visitOrder.Update(data);

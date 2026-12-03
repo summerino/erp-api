@@ -1,5 +1,6 @@
 ﻿using System.Data;
-using System.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Microsoft.Reporting.NETCore;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces;
@@ -30,17 +31,17 @@ public class LocalReportService : ILocalReportService
         // Set query
         var query = reportName switch
         {
-            "sales-invoice-multi" => $@"
+            "sales-invoice-multi" => @"
 SELECT TOP 1 Name, Address1, Address2, Phone, Fax
 FROM SystemManagement.Company;
 
-EXEC sp_get_si_multi_print_data '{string.Join(",", codes)}', 1;",
+EXEC sp_get_si_multi_print_data @codes, 1;",
 
-            "delivery-order-multi" => $@"
+            "delivery-order-multi" => @"
 SELECT TOP 1 Name, Address1, Address2, Phone, Fax
 FROM SystemManagement.Company;
 
-EXEC sp_get_do_multi_print_data '{string.Join(",", codes)}';",
+EXEC sp_get_do_multi_print_data @codes;",
 
             _ => null
         };
@@ -50,11 +51,12 @@ EXEC sp_get_do_multi_print_data '{string.Join(",", codes)}';",
 
         // Populate DataSet
         var ds = new DataSet();
-        using var cn = new SqlConnection($"Server={tenant.ServerName};Database={tenant.DatabaseName};User Id={tenant.ServerUserId};Password={tenant.ServerPassword};MultipleActiveResultSets=True;TrustServerCertificate=True;Application Name=ERP");
+        using var cn = new SqlConnection(tenant.ConnectionString(_catalogCtx.Database.GetConnectionString()));
         cn.Open();
 
         using var da = new SqlDataAdapter(query, cn);
         da.SelectCommand.CommandTimeout = 1000;
+        da.SelectCommand.Parameters.AddWithValue("@codes", string.Join(",", codes));
         da.Fill(ds);
 
         var report = new LocalReport();

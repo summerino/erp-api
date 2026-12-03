@@ -2,6 +2,7 @@
 using ERP.Common.Models;
 using ERP.Entity;
 using ERP.Web.API.Domain.Interfaces.Purchase;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace ERP.Web.API.Domain.Services.Purchase;
@@ -14,8 +15,15 @@ public class APAgingReportService : IAPAgingReportService
         _db = db;
     }
 
+    // duration is a column name, so it is checked against the aging columns instead of parameterized
+    private static readonly HashSet<string> DurationColumns = ["Past90", "Past61To90", "Past31To60", "Past15To30", "Past8To14", "Past1To7",
+        "DueToday", "Due1To7", "Due8To14", "Due15To30", "Due31To60", "Due61To90", "Due90"];
+
     public DataSourceResult GetData(int type, string date, string supCode, string duration)
     {
+        if (!string.IsNullOrEmpty(duration) && !DurationColumns.Contains(duration))
+            throw new ArgumentException("Invalid duration", nameof(duration));
+
         var supData = _db.ReportBySupplierAgings.FromSqlRaw(@"SELECT sp.Code, sp.[Name], COUNT(*) AS TotalTrans, CAST (0 AS decimal(19, 6)) AS RemainderAmount, 
 	                        CAST (0 AS decimal(19, 6)) AS Past90, CAST (0 AS decimal(19, 6)) AS Past61To90, CAST (0 AS decimal(19, 6)) AS Past31To60, 
 							CAST (0 AS decimal(19, 6)) AS Past15To30, CAST (0 AS decimal(19, 6)) AS Past8To14, CAST (0 AS decimal(19, 6)) AS Past1To7,
@@ -58,13 +66,13 @@ public class APAgingReportService : IAPAgingReportService
                             LEFT JOIN ( 
 			                            SELECT cb_d.TransCode AS Code, SUM(cb_d.Amount) AS Amount FROM Finance.GeneralCashBankDetail cb_d
 			                            LEFT JOIN Finance.GeneralCashBankHeader cb_h ON cb_h.Code = cb_d.Code
-			                            WHERE cb_h.Mark NOT IN ('V', 'REJ') AND cb_d.Src = 'PI' AND cb_d.[Type] = 'AP' AND CASE WHEN cb_h.ChequeDate IS NOT NULL AND cb_h.ChequeDate <= '{date}' THEN 1 WHEN cb_h.ChequeDate IS NULL AND cb_h.Date <= '{date}' THEN 1 ELSE 0 END = 1
+			                            WHERE cb_h.Mark NOT IN ('V', 'REJ') AND cb_d.Src = 'PI' AND cb_d.[Type] = 'AP' AND CASE WHEN cb_h.ChequeDate IS NOT NULL AND cb_h.ChequeDate <= @date THEN 1 WHEN cb_h.ChequeDate IS NULL AND cb_h.Date <= @date THEN 1 ELSE 0 END = 1
 			                            GROUP BY cb_d.TransCode
 			                            ) cb ON cb.Code = inv.Code
                             LEFT JOIN (
 			                            SELECT InvCode AS Code, SUM(DebitMemoAmount) AS Amount FROM Purchasing.PurchaseInvoiceDebitMemo pi_dm
 			                            LEFT JOIN Purchasing.DebitMemo dm ON dm.Code = pi_dm.DebitMemoCode
-			                            WHERE dm.Mark <> 'V' AND dm.Date <= '{date}'
+			                            WHERE dm.Mark <> 'V' AND dm.Date <= @date
 			                            GROUP BY InvCode
 			                            ) pi_dm ON  pi_dm.Code = inv.Code
 							WHERE inv.Mark IN('A', 'PP', 'CMP')
@@ -100,11 +108,11 @@ public class APAgingReportService : IAPAgingReportService
                             LEFT JOIN ( 
 			                    SELECT cb_d.TransCode AS Code, SUM(cb_d.Amount) AS Amount FROM Finance.GeneralCashBankDetail cb_d
 			                    LEFT JOIN Finance.GeneralCashBankHeader cb_h ON cb_h.Code = cb_d.Code
-			                    WHERE cb_h.Mark NOT IN ('V', 'REJ') AND cb_d.[Type] = 'AP' AND CASE WHEN cb_h.ChequeDate IS NOT NULL AND cb_h.ChequeDate <= '{date}' THEN 1 WHEN cb_h.ChequeDate IS NULL AND cb_h.Date <= '{date}' THEN 1 ELSE 0 END = 1
+			                    WHERE cb_h.Mark NOT IN ('V', 'REJ') AND cb_d.[Type] = 'AP' AND CASE WHEN cb_h.ChequeDate IS NOT NULL AND cb_h.ChequeDate <= @date THEN 1 WHEN cb_h.ChequeDate IS NULL AND cb_h.Date <= @date THEN 1 ELSE 0 END = 1
 			                    GROUP BY cb_d.TransCode
 			                    ) cb ON cb.Code = bb.Code
                             WHERE bb.IsActive = 1)
-							SELECT *FROM cte_apa_report " + (string.IsNullOrEmpty(duration) ? "" : $"WHERE {duration.Replace("'", "''")} > 0")).ToList();
+							SELECT *FROM cte_apa_report " + (string.IsNullOrEmpty(duration) ? "" : $"WHERE {duration} > 0"), new SqlParameter("@date", date ?? "")).ToList();
 
         invData = invData.Where(x => x.Date <= Convert.ToDateTime(date)).ToList();
 

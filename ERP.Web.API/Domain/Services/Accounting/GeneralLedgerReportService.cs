@@ -4,6 +4,7 @@ using ERP.Entity.Accounting;
 using ERP.Entity.SQLQuery;
 using ERP.Web.API.Domain.Interfaces.Accounting;
 using ERP.Web.API.Model;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Syncfusion.XlsIO;
 using System.Linq.Dynamic.Core;
@@ -101,10 +102,10 @@ public class GeneralLedgerReportService : IGeneralLedgerReportService
                 coaTo = acc2.ToString();
             }
 
-            sqlCoa = $@"
+            sqlCoa = @"
                         SELECT DISTINCT Code
                         FROM Accounting.COA
-                        WHERE Code BETWEEN '{coaFrom.Replace("'", "''")}' AND '{coaTo.Replace("'", "''")}'";
+                        WHERE Code BETWEEN @coaFrom AND @coaTo ";
         }
 
         string whEndYear = "";
@@ -114,9 +115,6 @@ public class GeneralLedgerReportService : IGeneralLedgerReportService
             if (dateTemp.Month == 12 && dateTemp.Day == 31)
                 whEndYear = $"AND Code <> 'ENDYEAR-{dateTemp.Year}'";
         }
-
-        if (!string.IsNullOrEmpty(dateFrom))
-            dateFrom = dateFrom.Replace("'", "''");
 
         string cteSource = "cte_jur_src_final";
         string orderBy = (sort == "2" ? "Code,[Date],RefCode1" : "[Date],Code,RefCode1");
@@ -135,7 +133,7 @@ public class GeneralLedgerReportService : IGeneralLedgerReportService
 						UNION ALL
 						SELECT CoaCode,coaName,debetOc,creditOc
 		                FROM {cteSource}
-                        WHERE DATEDIFF(d,[Date],'{dateFrom}') > 0
+                        WHERE DATEDIFF(d,[Date],@dateFrom) > 0
                     ) TBA
                     GROUP BY CoaCode,coaName
                 )
@@ -149,7 +147,7 @@ public class GeneralLedgerReportService : IGeneralLedgerReportService
                     ,CASE WHEN LEFT(Code,8) <> 'ENDYEAR-' THEN '1' ELSE '2' END AS sort
                     ,'0' AS isBold
 		            FROM {cteSource}
-                    WHERE DATEDIFF(d,[Date],'{dateFrom}') <= 0
+                    WHERE DATEDIFF(d,[Date],@dateFrom) <= 0
                     {whEndYear}
                 )
                 ,cte_end_src AS (
@@ -179,6 +177,10 @@ public class GeneralLedgerReportService : IGeneralLedgerReportService
                 FROM cte_union_src
                 ORDER BY CoaCode,sort,{orderBy}";
 
-        return _db.GeneralLedgerResults.FromSqlRaw(sql).ToList();
+        // @sj* match SourceJournalQuery.BuildQuery placeholders
+        SqlParameter[] parameters = [new("@coaFrom", coaFrom ?? ""), new("@coaTo", coaTo ?? ""), new("@dateFrom", dateFrom ?? ""),
+            new("@sjDateTo", dateTo ?? ""), new("@sjCurrCode", currCode ?? "")];
+
+        return _db.GeneralLedgerResults.FromSqlRaw(sql, parameters).ToList();
     }
 }

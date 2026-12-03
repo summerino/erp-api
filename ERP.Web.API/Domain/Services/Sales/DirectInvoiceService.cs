@@ -1,4 +1,5 @@
 ﻿using System.Linq.Dynamic.Core;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ERP.Common;
 using ERP.Entity;
@@ -2709,13 +2710,13 @@ public class DirectInvoiceService : GeneralService<SalesInvoiceHeader>, IDirectI
     private void RestoreCreditUsed(string transCode, string custCode)
     {
         var prevAmount = Db.SalesOrderHeaders.AsNoTracking().FirstOrDefault(x => x.Code.Equals(transCode))?.Total;
-        string query = $"update General.Customer set CreditUsed= (CreditUsed - CONVERT(decimal,REPLACE('{prevAmount}', ',','.'))) where code = '{custCode}'";
-        Db.Database.ExecuteSqlRaw(query);
+        string query = $"update General.Customer set CreditUsed= (CreditUsed - CONVERT(decimal,REPLACE('{prevAmount}', ',','.'))) where code = @custCode ";
+        Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     private void UpdateCreditUsed(string custCode, decimal total)
     {
-        string query = $"update General.Customer set CreditUsed= (CreditUsed + CONVERT(decimal,REPLACE('{total}', ',','.'))) where code = '{custCode}'";
-        Db.Database.ExecuteSqlRaw(query);
+        string query = $"update General.Customer set CreditUsed= (CreditUsed + CONVERT(decimal,REPLACE('{total}', ',','.'))) where code = @custCode ";
+        Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     #endregion
 

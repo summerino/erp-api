@@ -14,14 +14,22 @@ public class ImageService : IImageService
         {
             var bytes = Convert.FromBase64String(data.FileByte);
 
-            string filedir = Path.Combine(Directory.GetCurrentDirectory(), $"wwwroot/upload/{data.Folder}");
-
+            // Folder and FileName come from the client: keep the result inside wwwroot/upload.
+            var uploadRoot = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "upload"));
+            string filedir = Path.GetFullPath(Path.Combine(uploadRoot, data.Folder ?? ""));
+            var fileName = Path.GetFileName(data.FileName ?? "");
+            if (fileName == "" ||
+                (filedir != uploadRoot && !filedir.StartsWith(uploadRoot + Path.DirectorySeparatorChar)))
+            {
+                result.Message = "Lokasi file tidak valid.";
+                return result;
+            }
 
             if (!Directory.Exists(filedir))
             { //check if the folder exists;
                 Directory.CreateDirectory(filedir);
             }
-            string file = Path.Combine(filedir, data.FileName);
+            string file = Path.Combine(filedir, fileName);
             //Debug.WriteLine(file);
             //Debug.WriteLine(File.Exists(file));
 
@@ -35,7 +43,7 @@ public class ImageService : IImageService
             }
 
             result.Success = true;
-            result.Data = $"upload/{data.Folder}/{data.FileName}";
+            result.Data = Path.GetRelativePath(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), file).Replace(Path.DirectorySeparatorChar, '/');
             result.Message = "Gambar berhasil disimpan.";
             return result;
         }

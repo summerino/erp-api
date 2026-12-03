@@ -81,7 +81,7 @@ public class AreaController : ControllerBase
         }
 
         data.IsActive = true;
-        data.CreatedBy = 1;
+        data.CreatedBy = _claim.UserId;
         data.CreatedDate = DateTime.Now;
         data.UpdatedBy = data.CreatedBy;
         data.UpdatedDate = data.CreatedDate;
@@ -100,7 +100,7 @@ public class AreaController : ControllerBase
             return Ok(new SaveResult(false, AppConstant.UnAuthMessage));
         }
 
-        data.UpdatedBy = 1;
+        data.UpdatedBy = _claim.UserId;
         data.UpdatedDate = DateTime.Now;
 
         var result = _area.Update(data);

@@ -1,4 +1,5 @@
 ﻿using System.Linq.Dynamic.Core;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ERP.Common;
 using ERP.Common.Extensions;
@@ -863,8 +864,8 @@ public class MobileOrderService : GeneralService<MobileOrderHeader>, IMobileOrde
 
     private void UpdateCreditUsed(string custCode, decimal total)
     {
-        string query = $"update General.Customer set CreditUsed= (CreditUsed + {total}) where code = '{custCode}'";
-        Db.Database.ExecuteSqlRaw(query);
+        string query = $"update General.Customer set CreditUsed= (CreditUsed + {total}) where code = @custCode ";
+        Db.Database.ExecuteSqlRaw(query, new SqlParameter("@custCode", custCode ?? ""));
     }
     #endregion
 

@@ -16,7 +16,6 @@ using Sort = Swift.Framework.Model.Sort;
 namespace ERP.Web.API.Controllers;
 
 [Route("[controller]")]
-[AllowAnonymous]
 [ApiController]
 public class MasterController : ControllerBase
 {

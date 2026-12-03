@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using ERP.Entity;
 using ERP.Entity.MobileSales;
 using ERP.Web.API.Domain.Interfaces.MobileSales;
@@ -18,10 +19,10 @@ public class MobileVisitPerformanceReportService : IMobileVisitPerformanceReport
         string wh = "";
 
         if (!string.IsNullOrEmpty(startDate))
-            wh += $" AND DATEDIFF(DAY, [Date], '{startDate.Replace("'", "''")}') <= 0";
+            wh += " AND DATEDIFF(DAY, [Date], @startDate) <= 0";
 
         if (!string.IsNullOrEmpty(endDate))
-            wh += $" AND DATEDIFF(DAY, [Date], '{endDate.Replace("'", "''")}') >= 0";
+            wh += " AND DATEDIFF(DAY, [Date], @endDate) >= 0";
 
         if (salesId.HasValue)
             wh += $" AND SalesmanId = {salesId}";
@@ -86,6 +87,6 @@ public class MobileVisitPerformanceReportService : IMobileVisitPerformanceReport
 				FROM cte_final_src
 				GROUP BY [Date], SalesmanId, SalesmanName";
 
-        return _db.MobileVisitPerformanceReports.FromSqlRaw(sql);
+        return _db.MobileVisitPerformanceReports.FromSqlRaw(sql, new SqlParameter("@startDate", startDate ?? ""), new SqlParameter("@endDate", endDate ?? ""));
     }
 }

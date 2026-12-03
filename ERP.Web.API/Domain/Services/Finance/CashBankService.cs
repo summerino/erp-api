@@ -336,7 +336,7 @@ public class CashBankService : GeneralService<GeneralCashBankHeader>, ICashBankS
             RestoreCreditUsed(data.Code);
 
             // Restore transaction to precious data. (roll back data menjadi ketika sebelum edit)
-            Db.Database.ExecuteSqlRaw($"sp_restore_cash_bank_transaction '{data.Code}';");
+            Db.Database.ExecuteSqlInterpolated($"sp_restore_cash_bank_transaction {data.Code ?? ""};");
 
             // Update header data
             Db.GeneralCashBankHeaders.Update(data);
