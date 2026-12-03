@@ -373,7 +373,7 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// The shared demo login may read and create, but not delete/void, close, or change users, roles and settings.
+// On the public demo, the shared login and the seeded admin may read and create, but not delete/void, close, or change users, roles and settings.
 // shortcut: route list covers endpoints that skip the per-role action check (or that the demo role may use but must not, like creating users and storing report SQL); drop it once every write action checks permissions server-side.
 var demoUsername = builder.Configuration["Demo:Username"];
 if (!string.IsNullOrEmpty(demoUsername))
@@ -382,7 +382,7 @@ if (!string.IsNullOrEmpty(demoUsername))
     {
         var user = ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
                    ?? ctx.User.FindFirst("sub")?.Value;
-        if (user == demoUsername && IsBlockedForDemo(ctx.Request))
+        if ((user == demoUsername || user == "admin") && IsBlockedForDemo(ctx.Request))
         {
             ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
             await ctx.Response.WriteAsJsonAsync(new { success = false, message = "This action is disabled in the demo." });
