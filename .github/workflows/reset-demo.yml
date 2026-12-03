@@ -52,13 +52,9 @@ jobs:
 
       - name: Install sqlcmd
         if: steps.activity.outputs.run == 'true'
-        # sqlcmd comes from Microsoft's apt repo, which the runner image does not list.
+        # Microsoft's apt repo lags new Ubuntu releases, so take the official go-sqlcmd binary instead.
         run: |
-          if ! command -v sqlcmd; then
-            curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
-            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/$(lsb_release -rs)/prod $(lsb_release -cs) main"               | sudo tee /etc/apt/sources.list.d/microsoft-prod.list
-            sudo apt-get update -qq && sudo apt-get install -y -qq sqlcmd
-          fi
+          curl -fsSL https://github.com/microsoft/go-sqlcmd/releases/download/v1.10.0/sqlcmd-linux-amd64.tar.bz2             | sudo tar -xj -C /usr/local/bin sqlcmd
           sqlcmd --version
 
       - name: Empty the tenant database
