@@ -150,7 +150,8 @@ First deploy run passed. `/health` returns ok, migrations ran, and the seed load
 ## 2026-12-03 — Before Phase 5
 
 - **Version** is now `v1.0` in the UI (`src/configs/index.js`) and `1.0.0` in `package.json` and `ERP.Common.csproj` (npm and NuGet need semver).
-- **`admin` account re-enabled** at the owner's request with a new password, which is not published. It is not covered by the demo write guard.
+- **`admin` account re-enabled** at the owner's request with a new password, which is not published. The demo write guard covers it (below).
 - `admin` keeps the one-session-per-user rule: a second login within 4 hours of the last one is refused with "Pengguna sedang digunakan." unless the first session logs out.
 - **Dashboard.** The home page was an empty placeholder. New `GET /dashboard` returns approved, non-void invoice totals for the last 3 months (the span of the demo seed): sales and purchases by month, top 5 customers, receivables split into paid, not yet due and overdue, and the active customer count. The page draws them with Chart.js 3.9.1 (transpiled for webpack 4). Verified locally and on the hosted API.
 - Receivables show nothing paid, because the demo seed has no customer payments (see Known leftovers).
+- **Admin guarded too.** On the demo (when `Demo__Username` is set), the write guard now also covers `admin`: deletes, closing, password changes, and writes to users, roles, settings and report templates return 403. Verified on the hosted API; reads and normal creates still work. Local installs without demo mode keep a full admin.
