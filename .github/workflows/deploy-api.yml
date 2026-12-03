@@ -4,7 +4,7 @@ name: Deploy API
 
 on:
   push:
-    branches: [development, revive-2026] # revive-2026 only until it is merged
+    branches: [development]
   workflow_dispatch:
 
 concurrency: deploy-api
