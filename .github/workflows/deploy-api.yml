@@ -1,0 +1,44 @@
+# Builds the API image, pushes it to GitHub Container Registry and rolls it out to Azure Container Apps.
+# Secrets: AZURE_CREDENTIALS. Variables: AZURE_RESOURCE_GROUP, AZURE_CONTAINERAPP.
+name: Deploy API
+
+on:
+  push:
+    branches: [development, revive-2026] # revive-2026 only until it is merged
+  workflow_dispatch:
+
+concurrency: deploy-api
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/erp-api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }},${{ env.IMAGE }}:latest
+
+      - uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Roll out the new image
+        run: >
+          az containerapp update
+          --name "${{ vars.AZURE_CONTAINERAPP }}"
+          --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}"
+          --image "$IMAGE:${{ github.sha }}"
