@@ -417,9 +417,12 @@ app.MapGet("/health", async (CatalogContext db) =>
         await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503))
     .AllowAnonymous();
 
-// Db migrations
-using (var scope = app.Services.CreateScope())
+// Db migrations. A paused Azure SQL serverless DB answers 40613 while it resumes (up to about a minute), so retry.
+for (var attempt = 1; ; attempt++)
+try
 {
+    using var scope = app.Services.CreateScope();
+
     // Catalog db migrations
     var catalogService = scope.ServiceProvider.GetRequiredService<ICatalogMigrationService>();
     await catalogService.ApplyMigrationAsync();
@@ -435,6 +438,11 @@ using (var scope = app.Services.CreateScope())
             scope.ServiceProvider.GetRequiredService<IClaimService>(),
             builder.Configuration["Demo:Username"],
             builder.Configuration["Demo:Password"]);
+    break;
+}
+catch (Microsoft.Data.SqlClient.SqlException ex) when (ex.Number == 40613 && attempt < 12)
+{
+    await Task.Delay(TimeSpan.FromSeconds(10));
 }
 
 // Initialize configuration for swift
