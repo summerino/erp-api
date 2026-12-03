@@ -58,11 +58,10 @@ public class DashboardController : ControllerBase
             })
             .SingleOrDefaultAsync();
 
-        var current = monthly[^1];
         return Ok(new
         {
-            SalesThisMonth = current.Sales,
-            PurchasesThisMonth = current.Purchases,
+            Sales = monthly.Sum(x => x.Sales),
+            Purchases = monthly.Sum(x => x.Purchases),
             Outstanding = (receivables?.NotDue ?? 0) + (receivables?.Overdue ?? 0),
             Customers = await _db.Customers.CountAsync(x => x.IsActive),
             Monthly = monthly,
