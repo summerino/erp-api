@@ -75,8 +75,11 @@ jobs:
         # A new revision only takes traffic after startup (migrations + seeds) finished, unlike a restart.
         run: |
           az containerapp update -n "$APP" -g "$RG" --set-env-vars "DEMO_RESET_AT=$(date +%s)" --output none
+          rev=$(az containerapp show -n "$APP" -g "$RG" --query properties.latestRevisionName -o tsv)
+          # /health alone can be answered by the old revision, whose tables were just emptied.
           for i in $(seq 1 30); do
-            curl -fsS --max-time 20 "${{ vars.API_URL }}/health" && exit 0
+            ready=$(az containerapp show -n "$APP" -g "$RG" --query properties.latestReadyRevisionName -o tsv)
+            [ "$ready" = "$rev" ] && curl -fsS --max-time 20 "${{ vars.API_URL }}/health" && exit 0
             sleep 10
           done
           exit 1
