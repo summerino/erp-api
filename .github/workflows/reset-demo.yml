@@ -1,4 +1,4 @@
-# Daily demo reset: empty the tenant DB, restart the API (it rebuilds schema and seeds), then load the demo data.
+# Daily demo reset (skipped on days without visitors): empty the tenant DB, restart the API (it rebuilds schema and seeds), then load the demo data.
 # Secrets: AZURE_CREDENTIALS, TENANT_DB_PASSWORD, DEMO_PASSWORD.
 # Variables: AZURE_RESOURCE_GROUP, AZURE_CONTAINERAPP, AZURE_SQL_SERVER (name without .database.windows.net),
 #            AZURE_SQL_USER, API_URL, DEMO_USERNAME.
@@ -29,16 +29,33 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      # Each wake-up of a free serverless DB costs at least an hour of its monthly budget (the free offer
+      # forces a 60-minute auto-pause delay), so skip the reset on days nobody connected.
+      - name: Check whether anyone used the demo since the last reset
+        id: activity
+        run: |
+          db=$(az sql db show -g "$RG" -s "$SQL_SERVER" -n ERPTenant --query id -o tsv)
+          total=$(az monitor metrics list --resource "$db" --metric connection_successful --aggregation Total \
+            --interval PT1H --start-time "$(date -u -d '-23 hours' +%FT%TZ)" \
+            --query "value[0].timeseries[0].data[].total" -o tsv | awk '{ s += $1 } END { print s + 0 }')
+          echo "connections in the last 23h: $total"
+          if [ "$total" -gt 0 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Let this runner reach the database
+        if: steps.activity.outputs.run == 'true'
         run: |
           ip=$(curl -fsS https://api.ipify.org)
           az sql server firewall-rule create -g "$RG" -s "$SQL_SERVER" -n "gh-reset-${{ github.run_id }}" \
             --start-ip-address "$ip" --end-ip-address "$ip" --output none
 
       - name: Install sqlcmd
+        if: steps.activity.outputs.run == 'true'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq sqlcmd
 
       - name: Empty the tenant database
+        if: steps.activity.outputs.run == 'true'
         # The first connection to a paused serverless DB fails while it resumes, so retry for up to ~2 minutes.
         env:
           SQLCMDPASSWORD: ${{ secrets.TENANT_DB_PASSWORD }}
@@ -51,6 +68,7 @@ jobs:
           exit 1
 
       - name: Start a fresh API revision so it rebuilds the schema
+        if: steps.activity.outputs.run == 'true'
         # A new revision only takes traffic after startup (migrations + seeds) finished, unlike a restart.
         run: |
           az containerapp update -n "$APP" -g "$RG" --set-env-vars "DEMO_RESET_AT=$(date +%s)" --output none
@@ -61,6 +79,7 @@ jobs:
           exit 1
 
       - name: Load demo data
+        if: steps.activity.outputs.run == 'true'
         env:
           API_URL: ${{ vars.API_URL }}
           DEMO_USERNAME: ${{ vars.DEMO_USERNAME }}
