@@ -126,7 +126,7 @@ The tenant DB uses the catalog's server and login (`Tenant.ServerName` is empty)
 - **Startup retry instead of EF `EnableRetryOnFailure`.** EF's retrying strategy rejects user-started transactions, and 75 service files call `BeginTransaction()`. Only startup meets a paused DB in practice (the container scales to zero after 5 idle minutes, the DB pauses after 15), so startup retries error 40613 for up to 2 minutes.
 - **Waking-up screen.** The frontend polls `/health` before mounting the app, and shows a message after 1 second. After 3 minutes it says the demo is offline (for example, when the monthly DB budget is used up).
 - **Daily reset** (`reset-demo.yml`, 03:00 WIB). It opens the SQL firewall for the runner's IP only, empties `ERPTenant` (`scripts/reset-demo.sql`, which refuses any other DB), and rolls a new API revision (a new revision only takes traffic after its migrations finish). Then it runs `seed-demo.mjs` and closes the firewall.
-- **Deploys** (`deploy-api.yml`) run on push to `development`, and to `revive-2026` until it is merged. Frontend deploys come from Cloudflare Pages' Git integration.
+- **Deploys** (`deploy-api.yml`) run on push to `development`. Frontend deploys come from Cloudflare Pages' Git integration.
 
 ### What was created (2026-12-03)
 - Resource group `rg-erp-demo` in Southeast Asia (Singapore).
@@ -155,3 +155,10 @@ First deploy run passed. `/health` returns ok, migrations ran, and the seed load
 - **Dashboard.** The home page was an empty placeholder. New `GET /dashboard` returns approved, non-void invoice totals for the last 3 months (the span of the demo seed): sales and purchases by month, top 5 customers, receivables split into paid, not yet due and overdue, and the active customer count. The page draws them with Chart.js 3.9.1 (transpiled for webpack 4). Verified locally and on the hosted API.
 - Receivables show nothing paid, because the demo seed has no customer payments (see Known leftovers).
 - **Admin guarded too.** On the demo (when `Demo__Username` is set), the write guard now also covers `admin`: deletes, closing, password changes, and writes to users, roles, settings and report templates return 403. Verified on the hosted API; reads and normal creates still work. Local installs without demo mode keep a full admin.
+
+## 2026-12-03 — First run of the daily reset on Azure
+
+- **No `sqlcmd` package.** `ubuntu-latest` is now Ubuntu 26.04, which Microsoft's apt repo does not serve yet (unknown signing key, no `sqlcmd` package). The workflow now downloads the official go-sqlcmd binary, pinned to v1.10.0.
+- **SQL login failed.** The `TENANT_DB_PASSWORD` and `DEMO_PASSWORD` secrets had been piped into `gh secret set` from PowerShell, which appended a newline. They were set again with `--body`.
+- **Seed login returned 500.** `/health` was still answered by the old revision, whose tables had just been emptied. The workflow now waits until `latestReadyRevisionName` equals the new revision before seeding.
+- Verified: a full run passed. The demo has 8 customers and three months of sales again, and the temporary firewall rule was removed.
