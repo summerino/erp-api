@@ -1,0 +1,11 @@
+[
+  {
+    "Id": 1,
+    "Initial": "DEV",
+    "Name": "DEV",
+    "ServerName": "",
+    "DatabaseName": "ERPTenant",
+    "ServerUserId": "",
+    "ServerPassword": ""
+  }
+]

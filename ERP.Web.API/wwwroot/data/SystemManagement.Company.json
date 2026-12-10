@@ -1,0 +1,15 @@
+[
+  {
+    "Id": 1,
+    "CatalogTenantId": 1,
+    "Name": "PT Nusantara Demo Trading",
+    "Address1": "Jl. Contoh Raya No. 1",
+    "Address2": "Kawasan Bisnis Demo",
+    "City": "Jakarta",
+    "Zip": "10110",
+    "Phone": "021-0000000",
+    "Fax": null,
+    "NPWP": null,
+    "PKPDate": null
+  }
+]
