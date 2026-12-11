@@ -1,5 +1,6 @@
-# Builds the API image, pushes it to GitHub Container Registry and rolls it out to Azure Container Apps.
-# Secrets: AZURE_CREDENTIALS. Variables: AZURE_RESOURCE_GROUP, AZURE_CONTAINERAPP.
+# Builds both API images, pushes them to GitHub Container Registry and rolls them out to Azure Container Apps.
+# Both images live in the public erp-api package: the back office as :<sha>, the phone-app API as :mobile-<sha>.
+# Secrets: AZURE_CREDENTIALS. Variables: AZURE_RESOURCE_GROUP, AZURE_CONTAINERAPP, AZURE_MOBILE_CONTAINERAPP.
 name: Deploy API
 
 on:
@@ -32,13 +33,28 @@ jobs:
           push: true
           tags: ${{ env.IMAGE }}:${{ github.sha }},${{ env.IMAGE }}:latest
 
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          build-args: PROJECT=ERP.Mobile.API
+          push: true
+          tags: ${{ env.IMAGE }}:mobile-${{ github.sha }},${{ env.IMAGE }}:mobile-latest
+
       - uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Roll out the new image
+      # The back office owns schema migrations, so it goes first; the phone-app API never sees an old schema.
+      - name: Roll out the back-office API
         run: >
           az containerapp update
           --name "${{ vars.AZURE_CONTAINERAPP }}"
           --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}"
           --image "$IMAGE:${{ github.sha }}"
+
+      - name: Roll out the phone-app API
+        run: >
+          az containerapp update
+          --name "${{ vars.AZURE_MOBILE_CONTAINERAPP }}"
+          --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}"
+          --image "$IMAGE:mobile-${{ github.sha }}"
