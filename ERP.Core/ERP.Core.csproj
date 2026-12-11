@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Business code shared by ERP.Web.API (back office) and ERP.Mobile.API (phone app).
+       Namespaces stay ERP.Web.API.* because the code moved here unchanged. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ERP.Web.API</RootNamespace>
+  </PropertyGroup>
+
+  <!-- The same implicit usings the Web SDK gives ERP.Web.API, so the moved code compiles unchanged. -->
+  <ItemGroup>
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Routing" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <Using Include="System.Net.Http.Json" />
+  </ItemGroup>
+
+  <!-- Services return anonymous types (internal to this assembly) that controllers read through dynamic. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="ERP.Web.API" />
+    <InternalsVisibleTo Include="ERP.Mobile.API" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BoldReports.Net.Core" Version="6.1.36" />
+    <PackageReference Include="Geolocation.NetStandard" Version="1.1.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.15" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Common" Version="5.0.0" /><!-- pin: BoldReports wants 4.8.0, EF Design 10 wants 5.0.0 -->
+    <PackageReference Include="System.Data.SqlClient" Version="4.9.1" /><!-- pin: CVE fix for transitive dep of BoldReports/Swift -->
+    <PackageReference Include="System.IO.Packaging" Version="10.0.15" /><!-- pin: CVE fix for transitive dep of BoldReports/ReportViewerCore -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="ReportViewerCore.NETCore" Version="15.1.19" />
+    <PackageReference Include="Swift.Framework" Version="22.3.28.2" />
+    <PackageReference Include="Syncfusion.XlsIO.Net.Core" Version="25.2.4" />
+    <PackageReference Include="System.Linq.Dynamic.Core" Version="1.8.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ERP.Common\ERP.Common.csproj" />
+    <ProjectReference Include="..\ERP.Entity\ERP.Entity.csproj" />
+  </ItemGroup>
+
+</Project>
